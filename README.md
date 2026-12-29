@@ -12,8 +12,9 @@ Przy pierwszej instalacji Android zapyta o zgodę na instalowanie aplikacji z pr
 ## Kategorie
 
 Można szukać nazwy w wybranej kategorii albo przeglądać samą kategorię, najlepiej z ceną „Od zł”.
-Komputery, Podzespoły oraz Gry i konsole mają podkategorie. Lista i adresy działów są w `Category.java`.
-Vinted nie ma działu Motoryzacja, więc tam trzeba wpisać nazwę. „Gry” na Allegro Lokalnie to gry na konsole.
+Każda kategoria główna ma podkategorie. Lista i adresy działów są w `Category.java`.
+W części podkategorii (oraz w Motoryzacji) numer działu Vinted jest nieznany i tam trzeba wpisać nazwę.
+„Gry” na Allegro Lokalnie to gry na konsole, a ubranka dziewczęce i chłopięce są tam w jednym dziale.
 
 ## Co trafia na listę
 

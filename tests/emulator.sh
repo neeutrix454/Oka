@@ -81,18 +81,23 @@ tap "Podzesp"; sleep 2
 adb exec-out screencap -p > ekran11.png
 adb shell input keyevent BACK
 adb shell "run-as pl.tymon.okazje rm -f shared_prefs/alerty.xml"
-for k in LAPTOPS DESKTOPS PARTS RAM GPU CPU BOARDS DRIVES POWER CASES COOLING GAMES_ONLY CONSOLES PHOTO; do
+szukaj=""
+for k in ${KATEGORIE:-TV AUDIO HEADPHONES PROJECTORS SMALL_AGD BIG_AGD WATCHES PHONES PHONE_PARTS MONITORS TABLETS PRINTERS CONSOLES GAME_PADS CAMERAS SLR MIRRORLESS LENSES PHOTO_PARTS WOMEN_CLOTHES MEN_CLOTHES WOMEN_SHOES MEN_SHOES BAGS JEWELRY CLOCKS TOYS GIRLS BOYS BABY_CLOTHES KIDS_SHOES STROLLERS CAR_SEATS BABY_CARE FURNITURE TOOLS GARDEN LIGHTING INTERIOR HEATING CAR_PARTS TIRES CAR_EXTRAS CAR_AUDIO MOTO_PARTS BIKES SCOOTERS FITNESS CAMPING FISHING WINTER WATER BOARD_GAMES BOOKS MUSIC MOVIES GUITARS ANTIQUES COINS STAMPS MODELS CRAFTS}; do
   adb shell am force-stop pl.tymon.okazje
   echo "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name=\"category\">$k</string><string name=\"from\">100</string><string name=\"to\">700</string></map>" > p.xml
   adb push p.xml /data/local/tmp/p.xml > /dev/null; adb shell chmod 644 /data/local/tmp/p.xml
   adb shell "run-as pl.tymon.okazje cp /data/local/tmp/p.xml shared_prefs/okazje.xml"
   adb logcat -c
-  adb shell am start -W -n pl.tymon.okazje/.MainActivity > /dev/null; sleep 5
-  tap "Szukaj"; sleep 22
+  adb shell am start -W -n pl.tymon.okazje/.MainActivity > /dev/null; sleep 3
+  if [ -z "$szukaj" ]; then
+    adb shell uiautomator dump /sdcard/u.xml > /dev/null; adb shell cat /sdcard/u.xml > u.xml
+    szukaj=$(python3 tests/find.py "Szukaj")
+  fi
+  adb shell input tap $szukaj; sleep 14
   adb exec-out screencap -p > ekran_$k.png
-  echo "== kategoria $k"; adb logcat -d -s Okazje:V | grep -E "strona|bez wynikow" | cut -c1-500
+  echo "== kategoria $k"; adb logcat -d -s Okazje:V | grep -E "strona 1:|bez wynikow" | cut -c1-900
 done
-for n in 10 11 _GAMES_ONLY _CONSOLES _GPU; do
+for n in 10 11 _CONSOLES _TOOLS _TIRES; do
   convert ekran$n.png -resize 420x -quality 60 e.jpg && echo "JPG$n:$(base64 -w0 e.jpg)"
 done
 echo "== dziennik"; adb logcat -d -s Okazje:V | grep strona

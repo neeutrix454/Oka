@@ -205,5 +205,8 @@
       if (window.__okazjePuste > 12) state = 'empty';
     }
   }
-  return JSON.stringify({ state: state, offers: offers, tekst: cards ? '' : body.replace(/\s+/g, ' ').slice(0, 400) });
+  // Nazwa otwartego dzialu, tylko do dziennika: czy adres kategorii prowadzi tam, gdzie powinien.
+  var h1 = document.querySelector('h1'), box = document.querySelector('input[name="search_text"], input[type="search"], input[id*="search"]');
+  var dzial = [h1 ? text(h1) : '', box ? box.placeholder : '', document.title].join(' / ').slice(0, 160);
+  return JSON.stringify({ state: state, offers: offers, dzial: dzial, tekst: cards ? '' : body.replace(/\s+/g, ' ').slice(0, 400) });
 })();

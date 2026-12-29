@@ -21,7 +21,8 @@ enum Site {
     LOKALNIE("Allegro Lokalnie", 0xFFFF5A00, 5, 1) {
         @Override String url(Query q, int page, boolean newest) {
             StringBuilder s = new StringBuilder("https://allegrolokalnie.pl/oferty").append(q.category.lokalnie);
-            if (!q.text.isEmpty()) s.append("/q/").append(enc(q.text));
+            String what = q.text.isEmpty() ? q.category.word : q.text;
+            if (!what.isEmpty()) s.append("/q/").append(enc(what));
             s.append(newest ? "?sort=startingTime-desc" : "?sort=price-asc").append("&zrodlo=lokalnie");
             if (q.from >= 0) s.append("&price_from=").append(q.from);
             if (q.to >= 0) s.append("&price_to=").append(q.to);
@@ -33,7 +34,7 @@ enum Site {
         @Override String url(Query q, int page, boolean newest) {
             StringBuilder s = new StringBuilder("https://www.vinted.pl/catalog?search_text=")
                     .append(enc(q.text));
-            for (int id : q.category.vinted) s.append("&catalog%5B%5D=").append(id);
+            for (int id : q.category.vintedForName()) s.append("&catalog%5B%5D=").append(id);
             s.append(newest ? "&order=newest_first" : "&order=price_low_to_high").append("&currency=PLN");
             if (q.from >= 0) s.append("&price_from=").append(q.from);
             if (q.to >= 0) s.append("&price_to=").append(q.to);

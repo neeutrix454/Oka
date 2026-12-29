@@ -102,7 +102,7 @@ public class QueryTest {
     }
 
     @Test public void podkategorie() {
-        assertEquals(java.util.Arrays.asList(Category.GAMES_ONLY, Category.CONSOLES), Category.under(Category.GAMES));
+        assertEquals(java.util.Arrays.asList(Category.GAMES_ONLY, Category.CONSOLES, Category.GAME_PADS), Category.under(Category.GAMES));
         assertEquals(8, Category.under(Category.PARTS).size());
         assertTrue(Category.under(null).contains(Category.PARTS));
         assertFalse(Category.under(null).contains(Category.RAM));
@@ -112,5 +112,21 @@ public class QueryTest {
         assertTrue(Site.OLX.url(q, 1, false).startsWith("https://www.olx.pl/elektronika/komputery/podzespoly-i-czesci/karty-graficzne/q-rtx-3060/?"));
         assertTrue(Site.LOKALNIE.url(q, 1, false).startsWith("https://allegrolokalnie.pl/oferty/podzespoly-komputerowe/karty-graficzne-260019/q/rtx%203060?"));
         assertTrue(Site.VINTED.url(q, 1, false).contains("catalog%5B%5D=3602"));
+
+        for (Category c : Category.values()) {
+            assertTrue(c.name(), c.parent == null || c.parent.parent == null); // tylko dwa poziomy
+            assertTrue(c.name(), c == Category.ALL || c.lokalnie.startsWith("/") && !c.lokalnie.contains("|"));
+            if (c.parent == null && c != Category.ALL) assertTrue(c.name(), Category.under(c).size() > 1);
+        }
+        // Bez osobnego dzialu na Allegro Lokalnie: podpowiedziane slowo, ale wpisana nazwa ma pierwszenstwo.
+        q = new Query(Category.CONSOLES, "", -1, -1, "", true, true, true);
+        assertTrue(Site.LOKALNIE.url(q, 1, false).contains("konsole-i-automaty-122233/q/konsola?"));
+        q = new Query(Category.CONSOLES, "ps5", -1, -1, "", true, true, true);
+        assertTrue(Site.LOKALNIE.url(q, 1, false).contains("konsole-i-automaty-122233/q/ps5?"));
+        // Bez osobnego dzialu na Vinted: nazwa jest szukana w dziale nadrzednym.
+        q = new Query(Category.TOOLS, "wkrętarka", -1, -1, "", true, true, true);
+        assertTrue(Site.VINTED.supports(q));
+        assertTrue(Site.VINTED.url(q, 1, false).contains("&catalog%5B%5D=1918&"));
+        assertFalse(Site.VINTED.supports(new Query(Category.TOOLS, "", -1, -1, "", true, true, true)));
     }
 }

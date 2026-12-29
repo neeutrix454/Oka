@@ -56,6 +56,7 @@ final class SiteLoader {
     private final Set<String> ids = new HashSet<>();
     private WebView web;
     private Query query;
+    private String section = "";
     private int page, lastPage, target, run, lastCount, checks;
     private long deadline;
     private boolean shown, newest;
@@ -158,6 +159,7 @@ final class SiteLoader {
                 JSONObject o = new JSONObject((String) text);
                 found = o.getString("state");
                 list = o.getJSONArray("offers");
+                section = o.optString("dzial");
             }
         } catch (JSONException e) {
             found = "wait";
@@ -208,7 +210,7 @@ final class SiteLoader {
             if (offer.url.startsWith("https://") && query.accepts(offer)) good.add(offer);
         }
         Log.d(TAG, site + " strona " + page + ": odczytane " + list.length() + ", nowe " + fresh + ", pasuje " + good.size()
-                + ", " + web.getUrl() + (good.isEmpty() ? "" : " np. " + good.get(0).title + " | " + good.get(good.size() / 2).title));
+                + ", " + web.getUrl() + " [" + section + "]" + (good.isEmpty() ? "" : " np. " + good.get(0).title + " | " + good.get(good.size() / 2).title));
         matched += good.size();
         if (!good.isEmpty()) listener.onOffers(good);
         // Strona 1 moze miec same licytacje, dlatego konczymy dopiero, gdy dalsza nie wnosi nic nowego.
