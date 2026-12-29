@@ -4,7 +4,6 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.Log;
 import android.view.ViewGroup;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceError;
@@ -186,9 +185,7 @@ final class SiteLoader {
             Offer offer = new Offer(site, o.optString("id"), o.optString("url"), o.optString("title"),
                     o.optString("match"), o.optString("place"), o.optString("cond"), o.optString("img"),
                     grosze(o, "price"), grosze(o, "total"));
-            boolean fits = offer.url.startsWith("https://") && query.accepts(offer);
-            if (fits) good.add(offer);
-            if (BuildConfig.DEBUG) Log.d("Okazje", site + (fits ? " + " : " - ") + Offer.money(offer.price) + " " + offer.match);
+            if (offer.url.startsWith("https://") && query.accepts(offer)) good.add(offer);
         }
         matched += good.size();
         if (!good.isEmpty()) listener.onOffers(good);

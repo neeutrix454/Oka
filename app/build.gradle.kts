@@ -8,8 +8,8 @@ android {
         applicationId = "pl.tymon.okazje"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     // Staly klucz testowy: dzieki niemu nowe wersje instaluja sie na stare.
@@ -21,8 +21,6 @@ android {
             keyPassword = "android"
         }
     }
-
-    buildFeatures { buildConfig = true }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

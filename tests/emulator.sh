@@ -38,11 +38,9 @@ adb shell input tap $(cat od.txt)
 sleep 2
 adb shell input text 300
 adb shell input keyevent 66
-sleep 45
+sleep 60
 adb exec-out screencap -p > ekran4.png
 echo "== od 300 zl"; dump
-adb shell rm -f /sdcard/u.xml
-echo "== opisy Vinted"; adb logcat -d -s Okazje:D | cut -c1-400 | grep VINTED | head -60
 for n in 2 4; do
   convert ekran$n.png -resize 420x -quality 60 e.jpg && echo "JPG$n:$(base64 -w0 e.jpg)"
 done

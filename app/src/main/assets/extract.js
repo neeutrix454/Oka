@@ -86,26 +86,33 @@
     document.querySelectorAll('a[href*="/items/"]').forEach(function (a) {
       var m = /\/items\/(\d+)/.exec(a.getAttribute('href') || '');
       if (!m || seen[m[1]]) return;
-      // Karta = najmniejszy element z cena, ktory opisuje tylko te jedna rzecz.
-      var card = a;
-      while (card && !amounts(raw(card)).length) card = card.parentElement;
-      if (!card) return;
-      var others = card.querySelectorAll('a[href*="/items/"]');
-      for (var i = 0; i < others.length; i++) {
-        if (others[i].getAttribute('href').indexOf('/items/' + m[1]) < 0) return;
+      // Karta = najmniejszy element ze zdjeciem i cena poza samym linkiem, ktory opisuje tylko te jedna rzecz.
+      var card = a, own = raw(a);
+      for (var el = a.parentElement; el && el !== document.body; el = el.parentElement) {
+        var foreign = [].some.call(el.querySelectorAll('a[href*="/items/"]'), function (x) {
+          return x.getAttribute('href').indexOf('/items/' + m[1]) < 0;
+        });
+        if (foreign) break;
+        card = el;
+        if (el.querySelector('img') && amounts(raw(el).replace(own, '')).length) break;
       }
+      if (!amounts(raw(card)).length) return;
       cards++;
       var img = card.querySelector('img');
       var label = a.getAttribute('title') || a.getAttribute('aria-label') || (img && img.alt) || text(a);
+      label = label.replace(/^[\s,]+/, '').replace(/(,\s*[\d\s.,]+(?:zł|PLN))+[^,]*$/i, '');
       var body = raw(card), all = amounts(body);
       if (/^\s*(sprzedan[eya]|sold|zarezerwowan[eya]|reserved)\s*$/im.test(body)) return;
       var p = card.querySelector('[data-testid$="--price-text"]');
       var price = p && amounts(raw(p)).length ? amounts(raw(p))[0] : all[Math.max(0, all.length - 2)];
       var total = all[all.length - 1];
       var c = /(?:condition|stan)\s*:\s*([^,]+)/i.exec(label);
+      var cond = c ? c[1].trim() : '';
+      cond = { 'new with tags': 'Nowy z metką', 'new without tags': 'Nowy bez metki', 'very good': 'Bardzo dobry',
+        'good': 'Dobry', 'satisfactory': 'Zadowalający' }[cond.toLowerCase()] || cond;
       var title = label.split(/,\s*(?:brand|marka|model|condition|stan|size|rozmiar)\s*:/i)[0].trim();
       add({ id: m[1], url: 'https://www.vinted.pl/items/' + m[1], title: title || label, match: label,
-        price: price, total: total > price ? total : null, place: '', cond: c ? c[1].trim() : '', img: image(card) });
+        price: price, total: total > price ? total : null, place: '', cond: cond, img: image(card) });
     });
     typed = cards;
   }

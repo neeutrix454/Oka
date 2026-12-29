@@ -16,6 +16,8 @@ const vCard = (id, label, brand, stan, p, t, extra = '') => `<div class="grid"><
  <a href="/items/${id}-abc?referrer=catalog" title="${label}"></a><button>6</button></div>${extra}<div><p>${brand}</p><p>${stan}</p></div><div><p data-testid="product-item-id-${id}--price-text">${p}</p><button><span>${t}</span> zawiera opłatę</button></div></div></div>`;
 const vinted = `<body><h1>500+ wyników</h1>${vCard(11138554186, 'Laptop Lenovo t480, 14 cali, marka: Lenovo, model: ThinkPad T480, stan: Bardzo dobry, 494.99 zł, 522.64 zł', 'Lenovo ThinkPad T480', 'Bardzo dobry', '494,99 zł', '522,64 zł')}
  ${vCard(22, 'Stacja, marka: Lenovo, stan: Dobry, 1234.50 zł, 1300.00 zł', 'Lenovo', 'Dobry', '1 234,50 zł', '1 300,00 zł')}
+ <div class="grid"><div><div><img src="https://images1.vinted.net/44.webp"><a href="/items/44-x"><span>,,Lenovo T-440, brand: Lenovo, model: ThinkPad T480, condition: Very good, 240.09 zł, 254.99 zł</span></a></div>
+  <div><p>Lenovo</p></div><div><p>240,09 PLN</p><button>254,99 PLN incl.</button></div></div></div>
  ${vCard(33, 'Mysz, marka: Lenovo, stan: Dobry, 5.00 zł, 8.15 zł', 'Lenovo', 'Dobry', '5,00 zł', '8,15 zł', '<p>Sprzedane</p>')}</body>`;
 
 const aCard = (slug, title, kind, label, price, old = '', host = '') => `<article class="mlc-itembox__container"><a class="mlc-card mlc-itembox" href="${host}/oferta/${slug}">
@@ -47,7 +49,9 @@ const plain = `<body><article><a href="/oferta/kurtka"><h3>Kurtka</h3></a><p>-12
   assert.deepEqual(r.offers.map(o => [o.id, o.price, o.total, o.cond, o.place]), [['1dHF7j', 1399, 1465.34, 'Używane', 'Poznań, Jeżyce'], ['1cent', 1.99, null, 'Uszkodzone', 'Poznań, Jeżyce']]);
   assert.equal(r.offers[0].url, 'https://www.olx.pl/d/oferta/x-CID99-ID1dHF7j.html');
   r = await read('https://www.vinted.pl/catalog?search_text=x', vinted);
-  assert.deepEqual(r.offers.map(o => [o.id, o.title, o.price, o.total, o.cond]), [['11138554186', 'Laptop Lenovo t480, 14 cali', 494.99, 522.64, 'Bardzo dobry'], ['22', 'Stacja', 1234.5, 1300, 'Dobry']]);
+  assert.deepEqual(r.offers.map(o => [o.id, o.title, o.price, o.total, o.cond]), [['11138554186', 'Laptop Lenovo t480, 14 cali', 494.99, 522.64, 'Bardzo dobry'], ['22', 'Stacja', 1234.5, 1300, 'Dobry'], ['44', 'Lenovo T-440', 240.09, 254.99, 'Bardzo dobry']]);
+  assert.deepEqual(r.offers.map(o => o.img), [11138554186, 22, 44].map(n => `https://images1.vinted.net/${n}.webp`));
+  assert.equal(r.offers[2].match, 'Lenovo T-440, brand: Lenovo, model: ThinkPad T480, condition: Very good');
   r = await read('https://allegrolokalnie.pl/oferty/q/x', ale);
   assert.deepEqual(r.offers.map(o => [o.id, o.price, o.cond, o.place]), [['rtx-3070', 1200, 'Używane', 'Kraków'], ['mysz', 49.9, 'Nowe', 'Kraków']]);
   r = await read('https://allegrolokalnie.pl/oferty/q/x', plain);
