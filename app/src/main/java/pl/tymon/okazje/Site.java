@@ -22,6 +22,7 @@ enum Site {
         @Override String url(Query q, int page, boolean newest) {
             StringBuilder s = new StringBuilder("https://allegrolokalnie.pl/oferty").append(q.category.lokalnie);
             String what = q.text.isEmpty() ? q.category.word : q.text;
+            if (!q.text.isEmpty() && !q.category.mustHave(this).isEmpty() && !Query.plain(what).contains("konsol")) what += " konsola";
             if (!what.isEmpty()) s.append("/q/").append(enc(what));
             s.append(newest ? "?sort=startingTime-desc" : "?sort=price-asc").append("&zrodlo=lokalnie");
             if (q.from >= 0) s.append("&price_from=").append(q.from);

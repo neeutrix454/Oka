@@ -122,7 +122,10 @@ public class QueryTest {
         q = new Query(Category.CONSOLES, "", -1, -1, "", true, true, true);
         assertTrue(Site.LOKALNIE.url(q, 1, false).contains("konsole-i-automaty-122233/q/konsola?"));
         q = new Query(Category.CONSOLES, "ps5", -1, -1, "", true, true, true);
-        assertTrue(Site.LOKALNIE.url(q, 1, false).contains("konsole-i-automaty-122233/q/ps5?"));
+        assertTrue(Site.LOKALNIE.url(q, 1, false).contains("konsole-i-automaty-122233/q/ps5%20konsola?"));
+        assertTrue(q.accepts(new Offer(Site.LOKALNIE, "1", "https://x", "Konsola PS5", "Konsola PS5", "", "", "", 90000, 0)));
+        assertFalse(q.accepts(new Offer(Site.LOKALNIE, "2", "https://x", "NBA 2K27 PS5", "NBA 2K27 PS5", "", "", "", 9000, 0)));
+        assertTrue(q.accepts(new Offer(Site.VINTED, "3", "https://x", "PS5 Slim", "PS5 Slim", "", "", "", 90000, 0)));
         // Bez osobnego dzialu na Vinted: nazwa jest szukana w dziale nadrzednym.
         q = new Query(Category.TOOLS, "wkrętarka", -1, -1, "", true, true, true);
         assertTrue(Site.VINTED.supports(q));

@@ -18,7 +18,7 @@ enum Category {
     SMALL_AGD(ELECTRONICS, "AGD drobne", "elektronika/sprzet-agd/agd-drobne", "/rtv-i-agd/agd-drobne-67414"),
     BIG_AGD(ELECTRONICS, "AGD duże", "elektronika/sprzet-agd/agd-wolnostojace", "/rtv-i-agd/agd-wolnostojace-67413"),
     WATCHES(ELECTRONICS, "Smartwatche i opaski", "elektronika/smartwatche-i-opaski",
-            "/smartwatche-i-akcesoria/smartwatche-257988", 3570),
+            "/smartwatche-i-akcesoria/smartwatche-257988"),
 
     PHONES_ALL(null, "Telefony", "elektronika/telefony", "/elektronika/telefony-i-akcesoria-4", 3565),
     PHONES(PHONES_ALL, "Smartfony", "elektronika/telefony/smartfony-telefony-komorkowe",
@@ -58,7 +58,7 @@ enum Category {
     GAMES_ONLY(GAMES, "Gry", "elektronika/gry-konsole/gry", "/gry/gry-na-konsole-82326", 3026),
     CONSOLES(GAMES, "Konsole", "elektronika/gry-konsole/konsole", "/elektronika/konsole-i-automaty-122233|konsola", 3025),
     GAME_PADS(GAMES, "Pady i akcesoria", "elektronika/gry-konsole/akcesoria-gamingowe",
-            "/elektronika/konsole-i-automaty-122233|pad", 3027),
+            "/elektronika/konsole-i-automaty-122233|pad", 3570),
 
     PHOTO(null, "Fotografia", "elektronika/fotografia", "/elektronika/fotografia-8845", 3054),
     CAMERAS(PHOTO, "Aparaty kompaktowe", "elektronika/fotografia/aparaty-kompaktowe", "/fotografia/aparaty-cyfrowe-110618", 3060),
@@ -153,6 +153,11 @@ enum Category {
         // AGD jest na Vinted takze w dziale "Dom", wiec tu szukamy w calym serwisie.
         if (vinted.length > 0 || parent == null || this == SMALL_AGD || this == BIG_AGD) return vinted;
         return parent.vinted;
+    }
+
+    /** Na Allegro Lokalnie konsole i gry leza w jednym dziale, wiec w "Konsole" zostaja tylko oferty z tym slowem w nazwie. */
+    String mustHave(Site site) {
+        return this == CONSOLES && site == Site.LOKALNIE ? "konsol" : "";
     }
 
     /** Podkategorie; dla parent == null glowne kategorie. */

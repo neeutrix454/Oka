@@ -41,6 +41,7 @@ final class Query {
         if (from >= 0 && o.price < from * 100L) return false;
         if (to >= 0 && o.price > to * 100L) return false;
         String s = plain(o.match);
+        if (!s.contains(category.mustHave(o.site))) return false;
         if (allWords) for (String w : words) if (!s.contains(stem(w))) return false;
         for (String w : skip) if (s.contains(stem(w))) return false;
         if (hideBroken) {
