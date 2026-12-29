@@ -6,7 +6,8 @@ adb shell cmd locale set-app-locales pl.tymon.okazje --locales pl-PL
 adb shell am start -W -n pl.tymon.okazje/.MainActivity > /dev/null; sleep 6
 adb shell am force-stop pl.tymon.okazje
 adb shell "run-as pl.tymon.okazje mkdir -p shared_prefs"
-echo "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name=\"text\">Playstation 4</string><string name=\"from\"></string><boolean name=\"hideBroken\" value=\"false\" /><string name=\"to\">250</string></map>" > p.xml
+# KATEGORIA i NAZWA mozna podac z zewnatrz.
+echo "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name=\"category\">${KATEGORIA:-ALL}</string><string name=\"text\">${NAZWA-Playstation 4}</string><string name=\"from\"></string><boolean name=\"hideBroken\" value=\"false\" /><string name=\"to\">250</string></map>" > p.xml
 adb push p.xml /data/local/tmp/p.xml > /dev/null; adb shell chmod 644 /data/local/tmp/p.xml
 adb shell "run-as pl.tymon.okazje cp /data/local/tmp/p.xml shared_prefs/okazje.xml"
 adb shell setprop log.tag.Okazje VERBOSE

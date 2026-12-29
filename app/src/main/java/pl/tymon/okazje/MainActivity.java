@@ -448,7 +448,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         if (note != null && !loading) {
             status.setTextColor(getColor(R.color.text));
             status.setText(note);
-        } else if (problem != null) status.setText(problem + (offers.isEmpty() ? "" : " Z pozostałych serwisów: " + offers.size() + (loading ? ", szukam dalej…" : ".")));
+        } else if (problem != null) status.setText(problem + (offers.isEmpty() ? "" : " Znalezione do tej pory: " + offers.size() + (loading ? ", szukam dalej…" : ".")));
         else if (loading) status.setText((offers.isEmpty() ? "Szukam najniższych cen…" : "Znalezione: " + offers.size() + ". Szukam dalej…")
                 + range(reached) + hint());
         else if (!searched) status.setText("Tylko oferty „kup teraz”, od najniższej ceny.");

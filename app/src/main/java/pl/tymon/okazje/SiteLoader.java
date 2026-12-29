@@ -41,7 +41,7 @@ final class SiteLoader {
     }
 
     private static final String TAG = "Okazje";
-    private static final int POLL_MS = 700, TIMEOUT_MS = 30_000, PAUSE_MS = 1_000, AGAIN_MS = 6_000, ENOUGH = 20;
+    private static final int POLL_MS = 700, TIMEOUT_MS = 30_000, AGAIN_MS = 6_000, ENOUGH = 20, PLENTY = 100;
 
     final Site site;
     State state = State.IDLE;
@@ -66,6 +66,8 @@ final class SiteLoader {
     private boolean shown, newest, again;
     /** Serwis prosi o potwierdzenie, ze jestes czlowiekiem; inaczej strona sie po prostu nie wczytala. */
     boolean asks;
+    /** Juz raz prosil, wiec dalej czytamy dwa razy wolniej. */
+    private boolean asked;
     /** Ile razy z rzedu strona sie nie wczytala. */
     int failed;
 
@@ -78,8 +80,8 @@ final class SiteLoader {
 
     void start(Query q) {
         again = false;
-        // Z podana cena "do" czytamy caly zakres, bez niej tylko najtansze.
-        if (q.to >= 0) begin(q, false, Integer.MAX_VALUE, site.full); else begin(q, false, ENOUGH, site.pages);
+        // Z podana cena "do" czytamy caly zakres, ale przy setkach ofert dopiero po przewinieciu listy na dol.
+        if (q.to >= 0) begin(q, false, PLENTY, site.full); else begin(q, false, ENOUGH, site.pages);
     }
 
     /** Najnowsze oferty dla alertu; full = pierwszy raz, spisujemy wszystkie zastane. */
@@ -106,7 +108,7 @@ final class SiteLoader {
     /** Kolejne, drozsze oferty. */
     void more() {
         if (end || state != State.DONE) return;
-        if (query.to < 0) target = matched + ENOUGH;
+        target = matched + (query.to < 0 ? ENOUGH : PLENTY);
         left = query.to < 0 ? site.pages : site.full;
         load();
     }
@@ -221,7 +223,7 @@ final class SiteLoader {
                 return;
             }
         } else if (found.equals("check") && state != State.CHECK && ++checks >= 4) {
-            asks = true;
+            asks = asked = true;
             Log.w(TAG, site + " prosi o potwierdzenie: " + value.substring(0, Math.min(600, value.length())));
             set(State.CHECK);
             if (!shown) return;
@@ -293,7 +295,7 @@ final class SiteLoader {
             set(State.LOADING);
             main.postDelayed(() -> {
                 if (mine == run) load();
-            }, PAUSE_MS);
+            }, asked ? 2L * site.pause : site.pause);
         } else {
             set(State.DONE);
         }
