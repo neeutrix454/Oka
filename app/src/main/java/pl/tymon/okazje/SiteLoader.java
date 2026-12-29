@@ -36,7 +36,7 @@ final class SiteLoader {
     }
 
     private static final String TAG = "Okazje";
-    private static final int POLL_MS = 700, TIMEOUT_MS = 30_000, PAUSE_MS = 1_000, ENOUGH = 20, MAX_PAGES = 5;
+    private static final int POLL_MS = 700, TIMEOUT_MS = 30_000, PAUSE_MS = 1_000, ENOUGH = 20;
 
     final Site site;
     State state = State.IDLE;
@@ -68,7 +68,7 @@ final class SiteLoader {
         matched = 0;
         end = false;
         target = ENOUGH;
-        lastPage = MAX_PAGES;
+        lastPage = site.pages;
         load(1);
     }
 
@@ -76,7 +76,7 @@ final class SiteLoader {
     void more() {
         if (end || state != State.DONE) return;
         target = matched + ENOUGH;
-        lastPage = page + MAX_PAGES;
+        lastPage = page + site.pages;
         load(page + 1);
     }
 
@@ -143,6 +143,9 @@ final class SiteLoader {
                 JSONObject o = new JSONObject((String) text);
                 found = o.getString("state");
                 list = o.getJSONArray("offers");
+                String proba = o.optString("proba");
+                if (page == 1 && found.equals("ok") && list.length() == lastCount)
+                    for (int i = 0; i < Math.min(proba.length(), 9000); i += 3000) Log.d(TAG, "PROBA " + proba.substring(i, Math.min(proba.length(), i + 3000)).replace("\n", " "));
             }
         } catch (JSONException e) {
             found = "wait";

@@ -5,9 +5,17 @@
   'use strict';
   if (window.__okazjeStara) return JSON.stringify({ state: 'wait', offers: [] });
 
-  var host = location.hostname, offers = [], seen = {}, cards = 0, typed = 0;
+  var host = location.hostname, offers = [], seen = {}, cards = 0, typed = 0, early = false;
 
-  function raw(el) { return el ? (el.innerText || el.textContent || '') : ''; }
+  function raw(el) {
+    if (!el) return '';
+    var t = el.getClientRects().length ? el.innerText || '' : '';
+    if (t.trim()) return t;
+    // Element jeszcze niewyswietlony: tekst bez stylow i skryptow.
+    var c = el.cloneNode(true);
+    c.querySelectorAll('style, script, noscript').forEach(function (x) { x.remove(); });
+    return c.textContent || '';
+  }
   function text(el) { return raw(el).replace(/\s+/g, ' ').trim(); }
 
   // "1 234,56 zl", "29 ,99 zl", "1,234.56 PLN" -> liczba
@@ -49,36 +57,61 @@
       });
     } catch (e) { /* strona bez tych danych: wystarcza karty */ }
 
-    function push(id, url, title, price, total, place, cond, img) {
+    // Nazwa z adresu oferty: "lenovo-thinkpad-t480-CID99-ID1abc.html" -> "lenovo thinkpad t480"
+    function slug(url) { return ((/\/oferta\/(.+?)-CID\d+/.exec(url) || [])[1] || '').replace(/-/g, ' '); }
+
+    // Wersja mobilna i komputerowa maja tytul w innych miejscach, wiec probujemy po kolei.
+    function title(card, id, url) {
+      var all = [], heart = card.querySelector('[aria-label^="Obserwuj:"], [title^="Obserwuj:"]');
+      card.querySelectorAll('h1, h2, h3, h4, h5, h6, [data-testid="ad-card-title"], [data-cy="ad-card-title"]')
+        .forEach(function (h) { all.push(text(h)); });
+      if (heart) all.push((heart.getAttribute('aria-label') || heart.getAttribute('title')).slice(9));
+      card.querySelectorAll('button').forEach(function (b) { if (/^Obserwuj:/.test(text(b))) all.push(text(b).slice(9)); });
+      all.push((state[id] || {}).title || '');
+      card.querySelectorAll('img[alt]').forEach(function (x) { all.push(x.alt); });
+      card.querySelectorAll('a[href*="/oferta/"]').forEach(function (x) { all.push(text(x)); });
+      all.push(slug(url));
+      return all.map(function (t) { return t.replace(/\s*(Dostawa gratis|Wyróżnione)\s*/gi, ' ').trim(); })
+        .filter(function (t) { return t.length > 2 && !/^[\d\s.,]+zł/.test(t); })[0] || '';
+    }
+
+    function push(id, url, name, price, total, place, cond, img) {
       var ad = state[id] || {}, reg = (ad.price || {}).regularPrice || {};
       if (ad.isActive === false) return;
       if (price == null && reg.value > 0 && (reg.currencyCode || 'PLN') === 'PLN') price = reg.value;
-      if (price == null) return; // "Za darmo", "Zamienie"
-      add({ id: id, url: url, title: title || ad.title, match: title || ad.title, price: price, total: total,
+      if (price == null || !name) return; // "Za darmo", "Zamienie"
+      if (total) fees++;
+      add({ id: id, url: url, title: name, match: name + ' ' + slug(url), price: price, total: total,
         place: place || (ad.location || {}).cityName || '', cond: cond,
         img: img || (ad.photos || [])[0] || '' });
     }
 
+    var fees = 0;
     document.querySelectorAll('[data-cy="l-card"]').forEach(function (card) {
       var a = card.querySelector('a[href*="/oferta/"]');
       var m = a && /-ID(\w+)\.html/.exec(a.href);
       if (!m || !/(^|\.)olx\.pl$/.test(new URL(a.href).hostname)) return;
       cards++;
-      var body = raw(card), h = card.querySelector('h4, h6, h3');
+      var url = 'https://www.olx.pl' + new URL(a.href).pathname;
+      var body = raw(card), name = title(card, m[1], url);
       var p = card.querySelector('[data-testid="ad-price"]');
-      var fee = /([\d \u00a0\u202f.,]+zł)\s*z Pakietem/i.exec(body);
+      var fee = /([\d \u00a0\u202f.,]+zł)\s*z\s+Pakietem/i.exec(body);
       var where = card.querySelector('[data-testid="location-date"]');
-      var c = /^\s*(Nowe|Używane|Uszkodzone|Odnowione[^\n]*|Powystawowe[^\n]*)\s*$/im.exec(body);
+      var c = /(?:^|\n)\s*(Nowe|Używane|Uszkodzone|Odnowione[^\n]*|Powystawowe[^\n]*)\s*(?:\n|$)/i.exec(body);
       // Bez elementu ceny: pierwsza kwota pod tytulem.
-      var after = h ? body.split(raw(h)).pop() : body;
+      var after = body.indexOf(name) >= 0 ? body.slice(body.lastIndexOf(name) + name.length) : body;
       var price = p ? amounts(raw(p))[0] : amounts(after)[0];
-      push(m[1], a.href.split('?')[0], text(h) || text(a), price == null ? null : price,
-        fee ? number(fee[1]) : null, where ? text(where).split(' - ')[0] : '', c ? c[1].trim() : '', image(card));
+      push(m[1], url, name, price == null ? null : price, fee ? number(fee[1]) : null,
+        where ? text(where).split(' - ')[0] : '', c ? c[1].trim() : '', image(card));
+      if (cards === 2) window.__okazjeProba = card.outerHTML;
     });
     if (!cards) Object.keys(state).forEach(function (id) {
       cards++;
       push(id, state[id].url, state[id].title, null, null, '', '', '');
     });
+    // Ceny z oplata ochronna dochodza chwile po ofertach.
+    window.__okazjeOdczyty = (window.__okazjeOdczyty || 0) + 1;
+    early = cards > 0 && !fees && window.__okazjeOdczyty < 4;
     typed = cards;
   }
 
@@ -159,12 +192,12 @@
   else if (/allegrolokalnie\.pl$/.test(host)) lokalnie();
 
   var state = 'wait', body = raw(document.body);
-  if (cards) state = typed ? 'ok' : 'changed';
+  if (cards) state = early ? 'wait' : typed ? 'ok' : 'changed';
   else if (document.readyState === 'complete') {
     var frame = document.querySelector('iframe[src*="captcha"], iframe[src*="challenge"], #challenge-form, #cf-challenge-running');
     if (frame || /just a moment|captcha|access denied|attention required/i.test(document.title) ||
         (body.length < 3000 && /człowiekiem|captcha|nie jesteś robotem|verify you are human|access denied/i.test(body))) state = 'check';
     else if (/nie znaleźliśmy|nie znaleziono|brak wyników|znaleźliśmy 0 |(^|\D)0 (wyników|ogłoszeń|results)|no items found|brak ofert/i.test(body)) state = 'empty';
   }
-  return JSON.stringify({ state: state, offers: offers });
+  return JSON.stringify({ state: state, offers: offers, proba: window.__okazjeProba || '' });
 })();

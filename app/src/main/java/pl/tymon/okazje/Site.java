@@ -5,7 +5,7 @@ import java.net.URLEncoder;
 
 /** Trzy serwisy i adresy ich zwyklych stron wynikow, od najnizszej ceny. */
 enum Site {
-    OLX("OLX", 0xFF00A49F) {
+    OLX("OLX", 0xFF00A49F, 10) {
         @Override String url(Query q, int page) {
             String slug = q.text.replaceAll("[^\\p{L}\\p{N}.+]+", "-").replaceAll("^-+|-+$", "");
             StringBuilder s = new StringBuilder("https://www.olx.pl/oferty/q-").append(enc(slug)).append("/?");
@@ -16,7 +16,7 @@ enum Site {
             return s.append("search%5Border%5D=filter_float_price%3Aasc").toString();
         }
     },
-    LOKALNIE("Allegro Lokalnie", 0xFFFF5A00) {
+    LOKALNIE("Allegro Lokalnie", 0xFFFF5A00, 5) {
         @Override String url(Query q, int page) {
             StringBuilder s = new StringBuilder("https://allegrolokalnie.pl/oferty/q/").append(enc(q.text))
                     .append("?sort=price-asc&zrodlo=lokalnie");
@@ -26,7 +26,7 @@ enum Site {
             return s.toString();
         }
     },
-    VINTED("Vinted", 0xFF0A8A96) {
+    VINTED("Vinted", 0xFF0A8A96, 5) {
         @Override String url(Query q, int page) {
             StringBuilder s = new StringBuilder("https://www.vinted.pl/catalog?search_text=").append(enc(q.text))
                     .append("&order=price_low_to_high&currency=PLN");
@@ -39,10 +39,13 @@ enum Site {
 
     final String label;
     final int color;
+    /** Ile stron najwyzej czytamy za jednym razem (OLX na telefonie ma tylko 10 ofert na stronie). */
+    final int pages;
 
-    Site(String label, int color) {
+    Site(String label, int color, int pages) {
         this.label = label;
         this.color = color;
+        this.pages = pages;
     }
 
     abstract String url(Query q, int page);

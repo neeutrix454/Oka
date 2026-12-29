@@ -39,7 +39,8 @@ const plain = `<body><article><a href="/oferta/kurtka"><h3>Kurtka</h3></a><p>-12
     const p = await b.newPage();
     await p.route('**/*', r => r.request().isNavigationRequest() ? r.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><meta charset="utf-8">' + html }) : r.abort());
     await p.goto(url);
-    const out = JSON.parse(await p.evaluate(script));
+    let out = JSON.parse(await p.evaluate(script));
+    for (let i = 0; i < 4 && out.state === 'wait'; i++) out = JSON.parse(await p.evaluate(script));
     await p.evaluate('window.__okazjeStara = true');
     assert.equal(JSON.parse(await p.evaluate(script)).state, 'wait');
     await p.close();
@@ -48,6 +49,11 @@ const plain = `<body><article><a href="/oferta/kurtka"><h3>Kurtka</h3></a><p>-12
   let r = await read('https://www.olx.pl/oferty/q-x/', olx);
   assert.deepEqual(r.offers.map(o => [o.id, o.price, o.total, o.cond, o.place]), [['1dHF7j', 1399, 1465.34, 'Używane', 'Poznań, Jeżyce'], ['1cent', 1.99, null, 'Uszkodzone', 'Poznań, Jeżyce']]);
   assert.equal(r.offers[0].url, 'https://www.olx.pl/d/oferta/x-CID99-ID1dHF7j.html');
+  r = await read('https://m.olx.pl/oferty/q-x/', `<body><div data-cy="l-card"><a href="/d/oferta/lenovo-thinkpad-t480-i5-CID99-ID1a.html?x=1"><style>.css-1{padding:0;}</style><div><img alt="" src="https://ireland.apollo.olxcdn.com/1a.jpg">Dostawa gratis</div></a>
+   <div><a href="/d/oferta/lenovo-thinkpad-t480-i5-CID99-ID1a.html"><span>Lenovo ThinkPad T480 i5</span></a><p>620 zł</p><p>Używane</p><button>650,49 zł z Pakietem Ochronnym</button></div></div>
+   <div data-cy="l-card"><a href="/d/oferta/laptop-t480s-CID99-ID1b.html"><style>.css-2{margin:0;}</style></a><p data-testid="ad-price">585 zł</p></div></body>`);
+  assert.deepEqual(r.offers.map(o => [o.title, o.price, o.total, o.url]), [['Lenovo ThinkPad T480 i5', 620, 650.49, 'https://www.olx.pl/d/oferta/lenovo-thinkpad-t480-i5-CID99-ID1a.html'],
+    ['laptop t480s', 585, null, 'https://www.olx.pl/d/oferta/laptop-t480s-CID99-ID1b.html']]);
   r = await read('https://www.vinted.pl/catalog?search_text=x', vinted);
   assert.deepEqual(r.offers.map(o => [o.id, o.title, o.price, o.total, o.cond]), [['11138554186', 'Laptop Lenovo t480, 14 cali', 494.99, 522.64, 'Bardzo dobry'], ['22', 'Stacja', 1234.5, 1300, 'Dobry'], ['44', 'Lenovo T-440', 240.09, 254.99, 'Bardzo dobry']]);
   assert.deepEqual(r.offers.map(o => o.img), [11138554186, 22, 44].map(n => `https://images1.vinted.net/${n}.webp`));
