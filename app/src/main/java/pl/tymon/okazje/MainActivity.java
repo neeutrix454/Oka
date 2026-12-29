@@ -1,10 +1,13 @@
 package pl.tymon.okazje;
 
+import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Insets;
 import android.graphics.Outline;
@@ -15,9 +18,11 @@ import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.text.format.DateUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -25,6 +30,7 @@ import android.view.ViewOutlineProvider;
 import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.ArrayAdapter;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -37,15 +43,15 @@ import android.widget.Toast;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class MainActivity extends Activity implements SiteLoader.Listener {
     private static final int HISTORY = 8;
@@ -60,7 +66,9 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
     private ListView list;
     private EditText text, from, to, skip;
     private LinearLayout screen, history, checkBar;
-    private TextView status, more, checkText;
+    private TextView status, more, checkText, alertsButton;
+    private final Map<String, TextView> optionChips = new HashMap<>();
+    private String note;
     private SiteLoader checking;
     private OnBackInvokedCallback back;
     private boolean searched;
@@ -114,10 +122,23 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         root.addView(checkBar, new FrameLayout.LayoutParams(-1, dp(84), Gravity.TOP));
         setContentView(root);
 
-        String script = readScript();
+        String script = SiteLoader.readScript(this);
         for (Site s : Site.values()) loaders.put(s, new SiteLoader(s, webs, script, this));
         showHistory();
+        WatchJob.channel(this);
+        Alerts.schedule(this);
         refresh();
+        if (state == null) openAlert(getIntent());
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        openAlert(intent);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        refresh(); // liczba alertow i zgoda na powiadomienia mogly sie zmienic
     }
 
     @Override protected void onDestroy() {
@@ -189,6 +210,17 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         status = label(14, R.color.muted);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         box.addView(status, margin(new LinearLayout.LayoutParams(-1, -2), 0, 8));
+
+        LinearLayout watch = row();
+        TextView add = button("Powiadom o nowych", false);
+        add.setTextSize(15);
+        add.setOnClickListener(v -> newAlert());
+        alertsButton = button("Alerty", false);
+        alertsButton.setTextSize(15);
+        alertsButton.setOnClickListener(v -> showAlerts());
+        watch.addView(add, new LinearLayout.LayoutParams(-2, dp(48)));
+        watch.addView(alertsButton, margin(new LinearLayout.LayoutParams(-2, dp(48)), 8, 0));
+        box.addView(watch, margin(new LinearLayout.LayoutParams(-1, -2), 0, 10));
         return box;
     }
 
@@ -244,6 +276,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         prefs.edit().putString("text", what).putString("from", from.getText().toString())
                 .putString("to", to.getText().toString()).putString("skip", skip.getText().toString()).apply();
         remember(what);
+        note = null;
         searched = true;
         offers.clear();
         results.notifyDataSetChanged();
@@ -322,13 +355,131 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
             paint(c, on);
         }
         status.setTextColor(getColor(problem != null ? R.color.warn : R.color.muted));
-        if (problem != null) status.setText(problem);
+        if (note != null && !loading) {
+            status.setTextColor(getColor(R.color.text));
+            status.setText(note);
+        } else if (problem != null) status.setText(problem);
         else if (loading) status.setText(offers.isEmpty() ? "Szukam najniższych cen…" : "Znalezione: " + offers.size() + ". Szukam dalej…");
         else if (!searched) status.setText("Tylko oferty „kup teraz”, od najniższej ceny.");
         else if (offers.isEmpty()) status.setText("Brak pasujących ofert. Zmień cenę, skróć nazwę albo wyłącz „Wszystkie słowa w tytule”.");
         else status.setText("Ofert: " + offers.size() + ", od najtańszej. Ceny bez dostawy."
                 + (number(from) < 0 ? " Widzisz same części? Wpisz cenę „Od zł”." : ""));
+        int count = Alerts.all(this).size();
+        alertsButton.setText("Alerty (" + count + ")");
+        alertsButton.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
         more.setVisibility(searched && !loading && canMore ? View.VISIBLE : View.GONE);
+    }
+
+    // ---------- alerty ----------
+
+    private void newAlert() {
+        String what = text.getText().toString().trim();
+        if (Query.plain(what).replaceAll("[^\\p{L}\\p{N}]", "").isEmpty()) {
+            note = "Najpierw wpisz u góry, czego szukasz.";
+            refresh();
+            return;
+        }
+        if (Alerts.all(this).size() >= Alerts.MAX) {
+            note = "Możesz mieć najwyżej " + Alerts.MAX + " alertów. Usuń któryś, żeby dodać nowy.";
+            refresh();
+            return;
+        }
+        EditText limit = field("Cena do (zł)", InputType.TYPE_CLASS_NUMBER, 7);
+        limit.setText(to.getText());
+        limit.setSelectAllOnFocus(true);
+        limit.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        FrameLayout box = new FrameLayout(this);
+        box.setPadding(dp(24), dp(12), dp(24), 0);
+        box.addView(limit, new FrameLayout.LayoutParams(-1, dp(52)));
+        int low = number(from);
+        AlertDialog d = new AlertDialog.Builder(this).setTitle("Powiadom o nowych")
+                .setMessage("Dam znać, gdy pojawi się nowa oferta „" + what + "”" + (low > 0 ? " od " + low + " zł" : "")
+                        + " do podanej ceny. Użyję włączonych teraz serwisów i filtrów.")
+                .setView(box).setNegativeButton("Anuluj", null).setPositiveButton("Zapisz", null).create();
+        d.show();
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            int high = number(limit);
+            if (high <= 0 || high < low) {
+                limit.setError(high <= 0 ? "Podaj cenę" : "Cena musi być wyższa niż „od”");
+                return;
+            }
+            Set<Site> sites = EnumSet.noneOf(Site.class);
+            for (Site s : Site.values()) if (enabled(s)) sites.add(s);
+            if (sites.isEmpty()) {
+                limit.setError("Włącz co najmniej jeden serwis");
+                return;
+            }
+            Alerts.add(this, new Alert(Alerts.nextId(this), new Query(what, low, high, skip.getText().toString(),
+                    on("allWords", true), on("hideBroken", true), on("shipping", true)), sites));
+            note = "Alert zapisany. Pominę oferty, które już są, i dam znać o nowych.";
+            d.dismiss();
+            refresh();
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
+            }
+        });
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] names, int[] granted) {
+        super.onRequestPermissionsResult(code, names, granted);
+        if (granted.length > 0 && granted[0] != PackageManager.PERMISSION_GRANTED) {
+            note = "Alert zapisany, ale powiadomienia są wyłączone. Włączysz je w oknie „Alerty”.";
+            refresh();
+        }
+    }
+
+    private void showAlerts() {
+        List<Alert> all = Alerts.all(this);
+        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle("Alerty (co ok. " + Alerts.MINUTES + " min)")
+                .setAdapter(new ArrayAdapter<Alert>(this, android.R.layout.simple_list_item_2, android.R.id.text1, all) {
+                    @Override public View getView(int i, View old, ViewGroup parent) {
+                        View v = super.getView(i, old, parent);
+                        Alert a = all.get(i);
+                        ((TextView) v.findViewById(android.R.id.text1)).setText(a.query.text + ", " + a.price());
+                        ((TextView) v.findViewById(android.R.id.text2)).setText(
+                                (a.checked == 0 ? "Czeka na pierwsze sprawdzenie" : "Sprawdzono: "
+                                        + DateUtils.getRelativeTimeSpanString(a.checked, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS))
+                                + (a.problem.isEmpty() ? "" : "\nNie udało się: " + a.problem + ". Wyszukaj to w aplikacji."));
+                        return v;
+                    }
+                }, (d, i) -> alertMenu(all.get(i)))
+                .setNegativeButton("Zamknij", null);
+        if (!WatchJob.channel(this).areNotificationsEnabled()) {
+            b.setPositiveButton("Włącz powiadomienia", (d, w) -> startActivity(
+                    new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())));
+        }
+        b.show();
+    }
+
+    private void alertMenu(Alert a) {
+        new AlertDialog.Builder(this).setTitle(a.query.text + ", " + a.price())
+                .setPositiveButton("Pokaż oferty", (d, w) -> apply(a))
+                .setNegativeButton("Zamknij", null)
+                .setNeutralButton("Usuń alert", (d, w) -> {
+                    Alerts.remove(this, a.id);
+                    note = "Alert „" + a.query.text + "” usunięty.";
+                    refresh();
+                }).show();
+    }
+
+    /** Dotkniecie powiadomienia o kilku ofertach. */
+    private void openAlert(Intent intent) {
+        Alert a = intent == null ? null : Alerts.find(this, intent.getIntExtra(WatchJob.EXTRA_ALERT, -1));
+        if (a != null) apply(a);
+    }
+
+    private void apply(Alert a) {
+        text.setText(a.query.text);
+        from.setText(a.query.from >= 0 ? String.valueOf(a.query.from) : "");
+        to.setText(String.valueOf(a.query.to));
+        skip.setText(a.query.skipText);
+        SharedPreferences.Editor e = prefs.edit().putBoolean("allWords", a.query.allWords)
+                .putBoolean("hideBroken", a.query.hideBroken).putBoolean("shipping", a.query.shippingOnly);
+        for (Site s : Site.values()) e.putBoolean("site_" + s.name(), a.sites.contains(s));
+        e.apply();
+        for (String key : new String[]{"allWords", "hideBroken", "shipping"}) paint(optionChips.get(key), on(key, true));
+        search();
     }
 
     // ---------- weryfikacja na stronie serwisu ----------
@@ -477,17 +628,6 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         }
     }
 
-    private String readScript() {
-        try (InputStream in = getAssets().open("extract.js")) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[8192];
-            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
-            return out.toString("UTF-8");
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
     private static int number(EditText e) {
         String s = e.getText().toString().trim();
         return s.isEmpty() ? -1 : Integer.parseInt(s);
@@ -569,6 +709,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         TextView c = chip();
         c.setText(name);
         c.setLayoutParams(new LinearLayout.LayoutParams(-2, dp(48)));
+        optionChips.put(key, c);
         paint(c, on(key, def));
         c.setOnClickListener(v -> {
             boolean now = !on(key, def);

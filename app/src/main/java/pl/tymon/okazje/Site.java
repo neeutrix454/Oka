@@ -3,33 +3,33 @@ package pl.tymon.okazje;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 
-/** Trzy serwisy i adresy ich zwyklych stron wynikow, od najnizszej ceny. */
+/** Trzy serwisy i adresy ich zwyklych stron wynikow: od najnizszej ceny albo od najnowszych. */
 enum Site {
-    OLX("OLX", 0xFF00A49F, 10) {
-        @Override String url(Query q, int page) {
+    OLX("OLX", 0xFF00A49F, 10, 3) {
+        @Override String url(Query q, int page, boolean newest) {
             String slug = q.text.replaceAll("[^\\p{L}\\p{N}.+]+", "-").replaceAll("^-+|-+$", "");
             StringBuilder s = new StringBuilder("https://www.olx.pl/oferty/q-").append(enc(slug)).append("/?");
             if (q.shippingOnly) s.append("courier=1&");
             if (page > 1) s.append("page=").append(page).append('&');
             if (q.from >= 0) s.append("search%5Bfilter_float_price%3Afrom%5D=").append(q.from).append('&');
             if (q.to >= 0) s.append("search%5Bfilter_float_price%3Ato%5D=").append(q.to).append('&');
-            return s.append("search%5Border%5D=filter_float_price%3Aasc").toString();
+            return s.append("search%5Border%5D=").append(newest ? "created_at%3Adesc" : "filter_float_price%3Aasc").toString();
         }
     },
-    LOKALNIE("Allegro Lokalnie", 0xFFFF5A00, 5) {
-        @Override String url(Query q, int page) {
+    LOKALNIE("Allegro Lokalnie", 0xFFFF5A00, 5, 1) {
+        @Override String url(Query q, int page, boolean newest) {
             StringBuilder s = new StringBuilder("https://allegrolokalnie.pl/oferty/q/").append(enc(q.text))
-                    .append("?sort=price-asc&zrodlo=lokalnie");
+                    .append(newest ? "?sort=startingTime-desc" : "?sort=price-asc").append("&zrodlo=lokalnie");
             if (q.from >= 0) s.append("&price_from=").append(q.from);
             if (q.to >= 0) s.append("&price_to=").append(q.to);
             if (page > 1) s.append("&page=").append(page);
             return s.toString();
         }
     },
-    VINTED("Vinted", 0xFF0A8A96, 5) {
-        @Override String url(Query q, int page) {
+    VINTED("Vinted", 0xFF0A8A96, 5, 1) {
+        @Override String url(Query q, int page, boolean newest) {
             StringBuilder s = new StringBuilder("https://www.vinted.pl/catalog?search_text=").append(enc(q.text))
-                    .append("&order=price_low_to_high&currency=PLN");
+                    .append(newest ? "&order=newest_first" : "&order=price_low_to_high").append("&currency=PLN");
             if (q.from >= 0) s.append("&price_from=").append(q.from);
             if (q.to >= 0) s.append("&price_to=").append(q.to);
             if (page > 1) s.append("&page=").append(page);
@@ -41,14 +41,17 @@ enum Site {
     final int color;
     /** Ile stron najwyzej czytamy za jednym razem (OLX na telefonie ma tylko 10 ofert na stronie). */
     final int pages;
+    /** Ile stron z najnowszymi ofertami sprawdza alert. */
+    final int recent;
 
-    Site(String label, int color, int pages) {
+    Site(String label, int color, int pages, int recent) {
         this.label = label;
         this.color = color;
         this.pages = pages;
+        this.recent = recent;
     }
 
-    abstract String url(Query q, int page);
+    abstract String url(Query q, int page, boolean newest);
 
     static String enc(String s) {
         try {

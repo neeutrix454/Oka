@@ -8,8 +8,8 @@ android {
         applicationId = "pl.tymon.okazje"
         minSdk = 26
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
     }
 
     // Staly klucz testowy: dzieki niemu nowe wersje instaluja sie na stare.
@@ -28,4 +28,7 @@ android {
     }
 }
 
-dependencies { testImplementation("junit:junit:4.13.2") }
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20250517")
+}

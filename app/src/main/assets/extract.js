@@ -197,6 +197,11 @@
     if (frame || /just a moment|captcha|access denied|attention required/i.test(document.title) ||
         (body.length < 3000 && /człowiekiem|captcha|nie jesteś robotem|verify you are human|access denied/i.test(body))) state = 'check';
     else if (/nie znaleźliśmy|nie znaleziono|brak wyników|znaleźliśmy 0 |(^|\D)0 (wyników|ogłoszeń|results)|no items found|brak ofert/i.test(body)) state = 'empty';
+    else if (/(^|\n)\s*(filtr|filter|sortuj)/i.test(body)) {
+      // Strona wynikow jest gotowa, ale przez dluzszy czas nie ma na niej zadnej oferty.
+      window.__okazjePuste = (window.__okazjePuste || 0) + 1;
+      if (window.__okazjePuste > 12) state = 'empty';
+    }
   }
-  return JSON.stringify({ state: state, offers: offers });
+  return JSON.stringify({ state: state, offers: offers, tekst: cards ? '' : body.replace(/\s+/g, ' ').slice(0, 400) });
 })();

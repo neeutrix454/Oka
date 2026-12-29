@@ -4,7 +4,9 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.DisplayMetrics;
 import android.util.Log;
+import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceError;
@@ -18,6 +20,9 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONTokener;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -53,7 +58,7 @@ final class SiteLoader {
     private Query query;
     private int page, lastPage, target, run, lastCount, checks;
     private long deadline;
-    private boolean shown;
+    private boolean shown, newest;
 
     SiteLoader(Site site, ViewGroup holder, String script, Listener listener) {
         this.site = site;
@@ -63,12 +68,22 @@ final class SiteLoader {
     }
 
     void start(Query q) {
+        begin(q, false, ENOUGH, site.pages);
+    }
+
+    /** Najnowsze oferty dla alertu; full = pierwszy raz, spisujemy wszystkie zastane. */
+    void watch(Query q, boolean full) {
+        begin(q, true, Integer.MAX_VALUE, full ? site.pages : site.recent);
+    }
+
+    private void begin(Query q, boolean newestFirst, int enough, int pages) {
         query = q;
+        newest = newestFirst;
         ids.clear();
         matched = 0;
         end = false;
-        target = ENOUGH;
-        lastPage = site.pages;
+        target = enough;
+        lastPage = pages;
         load(1);
     }
 
@@ -117,7 +132,7 @@ final class SiteLoader {
         checks = 0;
         deadline = System.currentTimeMillis() + TIMEOUT_MS;
         final int mine = ++run;
-        final String url = site.url(query, number);
+        final String url = site.url(query, number, newest);
         set(State.LOADING);
         if (web == null) web = createWeb();
         // Znacznik na starej stronie: dopoki go widac, nowa jeszcze sie nie otworzyla.
@@ -173,7 +188,10 @@ final class SiteLoader {
             deadline = Long.MAX_VALUE;
         }
 
-        if (System.currentTimeMillis() > deadline) set(State.CHECK);
+        if (System.currentTimeMillis() > deadline) {
+            Log.w(TAG, site + " bez wynikow: " + value.substring(0, Math.min(600, value.length())));
+            set(State.CHECK);
+        }
         else main.postDelayed(() -> poll(mine), POLL_MS);
     }
 
@@ -255,6 +273,25 @@ final class SiteLoader {
             }
         });
         holder.addView(w, 0, new ViewGroup.LayoutParams(-1, -1));
+        if (!holder.isAttachedToWindow()) {
+            // Praca w tle, bez ekranu: strona i tak potrzebuje rozmiaru, zeby sie ulozyc.
+            DisplayMetrics d = c.getResources().getDisplayMetrics();
+            int wide = Math.min(d.widthPixels, d.heightPixels), high = Math.max(d.widthPixels, d.heightPixels);
+            holder.measure(View.MeasureSpec.makeMeasureSpec(wide, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(high, View.MeasureSpec.EXACTLY));
+            holder.layout(0, 0, wide, high);
+        }
         return w;
+    }
+
+    static String readScript(Context c) {
+        try (InputStream in = c.getAssets().open("extract.js")) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            return out.toString("UTF-8");
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

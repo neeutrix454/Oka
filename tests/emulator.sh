@@ -41,7 +41,42 @@ adb shell input keyevent 66
 sleep 90
 adb exec-out screencap -p > ekran4.png
 echo "== od 300 zl"; dump
-for n in 2 4; do
+
+# ---- Alert: zapisanie, spis zastanych ofert, potem powiadomienie w tle ----
+tap() { # dotyka widoku o podanym tekscie
+  adb shell uiautomator dump /sdcard/u.xml > /dev/null
+  adb shell cat /sdcard/u.xml > u.xml
+  adb shell input tap $(python3 tests/find.py "$1")
+}
+adb shell pm grant pl.tymon.okazje android.permission.POST_NOTIFICATIONS
+tap "Powiadom o nowych"; sleep 2
+adb shell input text 900; sleep 1
+adb exec-out screencap -p > ekran5.png
+tap "Zapisz"; sleep 3
+adb exec-out screencap -p > ekran6.png
+for i in $(seq 30); do adb logcat -d -s Okazje:I | grep -q "alert 1 " && break; sleep 5; done
+echo "== pierwszy spis"; adb logcat -d -s Okazje:V | grep -E "alert|bez wynikow" | cut -c1-900
+adb shell dumpsys jobscheduler pl.tymon.okazje | grep -E "JOB #|PERIODIC|PERSISTED" | head
+adb shell input keyevent HOME; sleep 4
+adb shell am kill pl.tymon.okazje; sleep 3
+echo "proces po zamknieciu: [$(adb shell pidof pl.tymon.okazje || true)]"
+adb exec-out run-as pl.tymon.okazje cat shared_prefs/alerty.xml > alerty.xml
+python3 tests/alert.py
+adb push nowe.xml /data/local/tmp/nowe.xml > /dev/null
+adb shell chmod 644 /data/local/tmp/nowe.xml
+adb shell "run-as pl.tymon.okazje cp /data/local/tmp/nowe.xml shared_prefs/alerty.xml"
+adb logcat -c
+adb shell cmd jobscheduler run -f pl.tymon.okazje 1
+for i in $(seq 36); do [ "$(adb logcat -d -s Okazje:I | grep -c "alert ")" -ge 2 ] && break; sleep 5; done
+echo "== w tle"; adb logcat -d -s Okazje:V | grep -E "alert|strona|bez wynikow" | cut -c1-900
+echo "== powiadomienia"; adb shell dumpsys notification --noredact | grep -A60 "pkg=pl.tymon.okazje" | grep -E "android.title=|android.text=|textLines|^ *\[[0-9]\]" | head -20
+adb shell cmd statusbar expand-notifications; sleep 3
+adb exec-out screencap -p > ekran7.png
+tap "Nowe oferty"; sleep 25
+adb exec-out screencap -p > ekran8.png
+tap "Alerty ("; sleep 2
+adb exec-out screencap -p > ekran9.png
+for n in 4 5 6 7 8 9; do
   convert ekran$n.png -resize 420x -quality 60 e.jpg && echo "JPG$n:$(base64 -w0 e.jpg)"
 done
 echo "== dziennik"; adb logcat -d -s Okazje:V | grep strona

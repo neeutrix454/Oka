@@ -38,15 +38,39 @@ public class QueryTest {
     @Test public void adresy() {
         Query q = q("  thinkpad  T480 ", 300, 600, "");
         assertEquals("https://www.olx.pl/oferty/q-thinkpad-T480/?courier=1&page=2&search%5Bfilter_float_price%3Afrom%5D=300"
-                + "&search%5Bfilter_float_price%3Ato%5D=600&search%5Border%5D=filter_float_price%3Aasc", Site.OLX.url(q, 2));
+                + "&search%5Bfilter_float_price%3Ato%5D=600&search%5Border%5D=filter_float_price%3Aasc", Site.OLX.url(q, 2, false));
         assertEquals("https://allegrolokalnie.pl/oferty/q/thinkpad%20T480?sort=price-asc&zrodlo=lokalnie&price_from=300&price_to=600",
-                Site.LOKALNIE.url(q, 1));
+                Site.LOKALNIE.url(q, 1, false));
         assertEquals("https://www.vinted.pl/catalog?search_text=thinkpad%20T480&order=price_low_to_high&currency=PLN&price_from=300&price_to=600",
-                Site.VINTED.url(q, 1));
+                Site.VINTED.url(q, 1, false));
     }
 
     @Test public void kwoty() {
         assertEquals("1\u00a0234,05\u00a0zł", Offer.money(123405));
         assertEquals("200\u00a0zł", Offer.money(20000));
+    }
+
+    @Test public void adresyOdNajnowszych() {
+        Query q = q("t480", -1, 600, "");
+        assertTrue(Site.OLX.url(q, 1, true).endsWith("search%5Border%5D=created_at%3Adesc"));
+        assertEquals("https://allegrolokalnie.pl/oferty/q/t480?sort=startingTime-desc&zrodlo=lokalnie&price_to=600", Site.LOKALNIE.url(q, 1, true));
+        assertTrue(Site.VINTED.url(q, 1, true).contains("&order=newest_first&"));
+    }
+
+    @Test public void alertMowiTylkoONowych() throws Exception {
+        Alert a = new Alert(7, q("t480", 300, 600, "bateria"), java.util.EnumSet.of(Site.OLX, Site.VINTED));
+        Offer old = offer("T480", "", 40000);
+        assertFalse(a.isNew(old)); // zastana przy pierwszym sprawdzeniu
+        a.ready.add(Site.OLX);
+        a = Alert.fromJson(new org.json.JSONObject(a.toJson().toString()));
+        assertFalse(a.isNew(old));
+        Offer fresh = new Offer(Site.OLX, "2", "https://x", "T480", "T480", "", "", "", 35000, 0);
+        assertTrue(a.isNew(fresh));
+        assertFalse(a.isNew(fresh));
+        // Serwis bez spisu zastanych ofert milczy.
+        assertFalse(a.isNew(new Offer(Site.VINTED, "3", "https://x", "T480", "T480", "", "", "", 35000, 0)));
+        assertEquals("300–600 zł", a.price());
+        assertEquals("bateria", a.query.skipText);
+        assertEquals(2, a.sites.size());
     }
 }

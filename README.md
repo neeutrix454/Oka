@@ -18,10 +18,16 @@ Przy pierwszej instalacji Android zapyta o zgodę na instalowanie aplikacji z pr
 Cena na liście nie zawiera dostawy. Jeśli serwis podaje opłatę ochronną, widać ją pod ceną.
 Filtr „Licz z opłatą serwisu” sortuje według ceny z tą opłatą.
 
+## Powiadomienia
+
+„Powiadom o nowych” zapisuje wyszukiwanie z ceną maksymalną (najwyżej 5 alertów). Aplikacja sprawdza je w tle
+mniej więcej co 30 minut, gdy telefon ma internet. Android może to opóźniać, żeby oszczędzać baterię.
+Oferty zastane przy pierwszym sprawdzeniu są pomijane.
+
 ## Jak to działa
 
 Aplikacja otwiera zwykłe strony wyników w przeglądarce telefonu (WebView) i czyta z nich oferty
 (`app/src/main/assets/extract.js`). Nie loguje się i niczego nie kupuje. Dotknięcie oferty otwiera ją w serwisie.
 Jeśli serwis poprosi o potwierdzenie, że jesteś człowiekiem, robisz to sam na jego stronie.
 
-Gdy serwis zmieni budowę strony, trzeba poprawić `extract.js`. Test: `node tests/extract.test.js`.
+Gdy serwis zmieni budowę strony, trzeba poprawić `extract.js`. Test: `node tests/extract.test.js`. Test całej aplikacji na emulatorze (`tests/emulator.sh`) uruchamia GitHub.

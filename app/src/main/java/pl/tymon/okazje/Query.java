@@ -10,7 +10,7 @@ final class Query {
     private static final String[] BROKEN = {"uszkodz", "na czesci", "niesprawn", "zepsut", "nie dziala",
             "niedzialaj", "do naprawy", "dawca", "for parts", "broken", "damaged"};
 
-    final String text;
+    final String text, skipText;
     /** Zlotowki; -1 = bez ograniczenia. */
     final int from, to;
     final boolean allWords, hideBroken, shippingOnly;
@@ -18,6 +18,7 @@ final class Query {
 
     Query(String text, int from, int to, String skip, boolean allWords, boolean hideBroken, boolean shippingOnly) {
         this.text = text.trim().replaceAll("\\s+", " ");
+        this.skipText = skip.trim();
         this.from = from;
         this.to = to;
         this.allWords = allWords;
