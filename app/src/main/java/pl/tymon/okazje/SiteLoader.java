@@ -41,7 +41,7 @@ final class SiteLoader {
     }
 
     private static final String TAG = "Okazje";
-    private static final int POLL_MS = 700, TIMEOUT_MS = 30_000, PAUSE_MS = 1_000, ENOUGH = 20;
+    private static final int POLL_MS = 700, TIMEOUT_MS = 30_000, PAUSE_MS = 1_000, AGAIN_MS = 6_000, ENOUGH = 20;
 
     final Site site;
     State state = State.IDLE;
@@ -226,15 +226,23 @@ final class SiteLoader {
                 accept(list, other); // strona wczytala sie w ostatniej chwili
                 return;
             }
-            if (found.equals("wait") && !again && !shown) {
-                again = true; // jedna ponowna proba, zanim poprosimy o pomoc
-                load();
-                return;
-            }
+            if (found.equals("wait") && tryAgain("brak strony")) return;
             Log.w(TAG, site + " bez wynikow: " + value.substring(0, Math.min(600, value.length())));
             set(State.CHECK);
         }
         else main.postDelayed(() -> poll(mine), POLL_MS);
+    }
+
+    /** Jedna ponowna proba po chwili przerwy, zanim pokazemy problem. */
+    private boolean tryAgain(String why) {
+        if (again || shown || state != State.LOADING) return false;
+        again = true;
+        Log.w(TAG, site + ": " + why + ", ponawiam " + now.page);
+        final int mine = ++run;
+        main.postDelayed(() -> {
+            if (mine == run) load();
+        }, AGAIN_MS);
+        return true;
     }
 
     private void accept(JSONArray list, JSONArray other) {
@@ -316,6 +324,7 @@ final class SiteLoader {
 
             @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
                 if (!r.isForMainFrame() || v != web || e.getErrorCode() == ERROR_UNKNOWN) return;
+                if (tryAgain("blad " + e.getErrorCode() + " " + e.getDescription())) return;
                 run++;
                 set(State.ERROR);
             }

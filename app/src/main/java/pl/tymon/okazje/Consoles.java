@@ -111,6 +111,46 @@ final class Consoles {
         return find(t, ITEM) >= 0 || find(t, ONLINE) >= 0;
     }
 
+    /**
+     * Dzial Allegro Lokalnie z ta konsola albo "". Za kreska slowo do wpisania, gdy w dziale sa tez gry i akcesoria;
+     * bez kreski sa w nim same konsole.
+     */
+    static String section(String text) {
+        List<String> t = words(text);
+        int i = find(t, EXACT);
+        if (i < 0) return "";
+        String all = "/konsole-i-automaty/", next = i + 1 < t.size() ? t.get(i + 1) : "";
+        switch (t.get(i)) {
+            case "ps5": return "/sony-playstation-5-ps5/konsole-315569";
+            case "ps4": return "/sony-playstation-4-ps4/konsole-147130";
+            case "ps3": return all + "sony-playstation-3-ps3-122284|konsola";
+            case "ps2": return all + "sony-playstation-2-ps2-122275|konsola";
+            case "ps1": return all + "sony-playstation-psx-122292|konsola";
+            case "psp": return all + "sony-psp-122301|konsola";
+            case "psvita": return all + "sony-ps-vita-122300|konsola";
+            case "x360": return all + "microsoft-xbox-360-122243|konsola";
+            case "xbox":
+                if (next.equals("one")) return "/microsoft-xbox-one/konsole-147136";
+                if (next.equals("series")) return "/microsoft-xbox-series-x-s/konsole-318804";
+                return next.equals("360") ? all + "microsoft-xbox-360-122243|konsola" : "";
+            case "switch": return next.equals("2") ? all + "nintendo-switch-2-324318|konsola" : "/nintendo-switch/konsole-256863";
+            case "wiiu": return all + "nintendo-wii-u-125422|konsola";
+            case "wii": return all + (next.equals("u") ? "nintendo-wii-u-125422" : "nintendo-wii-122267") + "|konsola";
+            case "2ds": case "3ds": return all + "nintendo-3ds-i-2ds-122255|konsola";
+            case "gamecube": return all + "nintendo-gamecube-122261|konsola";
+            case "dreamcast": return all + "sega-dreamcast-122273|konsola";
+            case "n64": return all + "nintendo-64-122256|konsola";
+            default: return "";
+        }
+    }
+
+    /** To, co zostaje z nazwy po wybraniu dzialu: "PS4 Slim 1TB" -> "slim 1tb". */
+    static String extra(String text) {
+        StringBuilder s = new StringBuilder();
+        for (String w : words(text)) if (SURE.matcher(w).matches()) s.append(s.length() == 0 ? "" : " ").append(w);
+        return s.toString();
+    }
+
     /** Miejsce slowa "konsola"; "na konsole", "do konsoli" sie nie licza. */
     private static int head(List<String> t) {
         for (int i = 0; i < t.size(); i++) {

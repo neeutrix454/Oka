@@ -62,7 +62,7 @@ final class Alert {
         JSONArray s = o.getJSONArray("seen");
         for (int i = 0; i < s.length(); i++) a.seen.add(s.getString(i));
         // Po zmianie sposobu szukania najpierw po cichu spisujemy zastane oferty, zeby nie zglosic starych jako nowe.
-        if (o.optInt("v", 1) < VERSION && a.query.variants().size() > 1) a.ready.clear();
+        if (o.optInt("v", 1) < VERSION && (a.query.consolesOnly || a.query.variants().size() > 1)) a.ready.clear();
         a.checked = o.optLong("checked");
         a.problem = o.optString("problem");
         return a;

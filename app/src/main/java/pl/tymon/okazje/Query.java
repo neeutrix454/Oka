@@ -17,7 +17,7 @@ final class Query {
     final int from, to;
     final boolean allWords, hideBroken, shippingOnly;
     /** W dziale "Konsole" odrzucamy gry i akcesoria, chyba ze ktos wlasnie ich szuka. */
-    private final boolean consolesOnly;
+    final boolean consolesOnly;
     private final List<String> words, skip;
 
     Query(Category category, String text, int from, int to, String skip, boolean allWords, boolean hideBroken, boolean shippingOnly) {
@@ -74,11 +74,11 @@ final class Query {
     List<String> variants(Site site) {
         List<String> all = variants();
         if (site == Site.VINTED) return all.subList(0, 1); // Vinted sam laczy "PS4" z "PlayStation 4"
+        if (site == Site.LOKALNIE && consolesOnly && !Consoles.section(text).isEmpty()) return all.subList(0, 1); // jest osobny dzial
         if (site != Site.LOKALNIE || !consolesOnly || text.isEmpty() || plain(text).contains("konsol")) return all;
         // Na Allegro Lokalnie konsole i gry leza w jednym dziale: bez tego slowa to tysiace gier.
         List<String> out = new ArrayList<>();
         for (String s : all) out.add(s + " konsola");
-        if (all.size() > 1 && !plain(text).contains("slim")) out.add(text + " slim");
         return out;
     }
 

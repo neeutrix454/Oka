@@ -20,8 +20,14 @@ enum Site {
     },
     LOKALNIE("Allegro Lokalnie", 0xFFFF5A00, 5, 1, 50, 15) {
         @Override String url(Query q, int page, boolean newest) {
-            StringBuilder s = new StringBuilder("https://allegrolokalnie.pl/oferty").append(q.category.lokalnie);
-            String what = q.text.isEmpty() ? q.category.word : q.text;
+            String path = q.category.lokalnie, what = q.text.isEmpty() ? q.category.word : q.text;
+            String own = q.consolesOnly ? Consoles.section(q.text) : "";
+            if (!own.isEmpty()) {
+                int bar = own.indexOf('|');
+                path = bar < 0 ? own : own.substring(0, bar);
+                what = (Consoles.extra(q.text) + (bar < 0 ? "" : " " + own.substring(bar + 1))).trim();
+            }
+            StringBuilder s = new StringBuilder("https://allegrolokalnie.pl/oferty").append(path);
             if (!what.isEmpty()) s.append("/q/").append(enc(what));
             s.append(newest ? "?sort=startingTime-desc" : "?sort=price-asc").append("&zrodlo=lokalnie");
             if (q.from >= 0) s.append("&price_from=").append(q.from);
