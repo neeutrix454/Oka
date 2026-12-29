@@ -61,7 +61,7 @@ final class SiteLoader {
     private Pages now;
     private int left, perStream, target, run, lastCount, checks;
     private long deadline;
-    private boolean shown, newest;
+    private boolean shown, newest, again;
 
     SiteLoader(Site site, ViewGroup holder, String script, Listener listener) {
         this.site = site;
@@ -71,6 +71,7 @@ final class SiteLoader {
     }
 
     void start(Query q) {
+        again = false;
         // Z podana cena "do" czytamy caly zakres, bez niej tylko najtansze.
         if (q.to >= 0) begin(q, false, Integer.MAX_VALUE, site.full); else begin(q, false, ENOUGH, site.pages);
     }
@@ -89,7 +90,10 @@ final class SiteLoader {
         target = enough;
         perStream = pages;
         streams.clear();
-        for (String name : q.variants()) streams.add(new Pages(name, q.from));
+        for (String name : q.variants()) {
+            streams.add(new Pages(name, q.from, q.to));
+            if (site == Site.VINTED) break; // Vinted sam laczy "PS4" z "PlayStation 4"
+        }
         left = pages * (newestFirst ? streams.size() : 1);
         load();
     }
@@ -218,6 +222,15 @@ final class SiteLoader {
         }
 
         if (System.currentTimeMillis() > deadline) {
+            if (found.equals("ok")) {
+                accept(list, other); // strona wczytala sie w ostatniej chwili
+                return;
+            }
+            if (found.equals("wait") && !again && !shown) {
+                again = true; // jedna ponowna proba, zanim poprosimy o pomoc
+                load();
+                return;
+            }
             Log.w(TAG, site + " bez wynikow: " + value.substring(0, Math.min(600, value.length())));
             set(State.CHECK);
         }
@@ -225,6 +238,7 @@ final class SiteLoader {
     }
 
     private void accept(JSONArray list, JSONArray other) {
+        again = false;
         List<Offer> good = new ArrayList<>();
         List<String> all = new ArrayList<>();
         List<Long> prices = new ArrayList<>();

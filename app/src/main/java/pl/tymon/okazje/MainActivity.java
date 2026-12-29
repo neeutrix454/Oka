@@ -443,7 +443,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         else if (!searched) status.setText("Tylko oferty „kup teraz”, od najniższej ceny.");
         else if (offers.isEmpty()) status.setText("Brak pasujących ofert. Zmień cenę, skróć nazwę albo wyłącz „Wszystkie słowa w tytule”.");
         else status.setText("Ofert: " + offers.size() + ", od najtańszej. Ceny bez dostawy."
-                + (canMore ? range(reached) + " Droższe pokaże przycisk na dole." : "")
+                + (canMore ? range(reached) + " Droższe pokaże przycisk na dole." : current.to >= 0 ? " Cały zakres cen sprawdzony." : "")
                 + (current.from < 0 ? " Widzisz same części? Wpisz cenę „Od zł”." : "") + hint());
         int count = Alerts.all(this).size();
         alertsButton.setText("Alerty (" + count + ")");

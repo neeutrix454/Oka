@@ -45,7 +45,7 @@ final class Query {
         if (from >= 0 && o.price < from * 100L) return false;
         if (to >= 0 && o.price > to * 100L) return false;
         String s = norm(o.match);
-        if (consolesOnly && !Consoles.isConsole(o.title)) return false;
+        if (consolesOnly && (!Consoles.isConsole(o.title) || allWords && !Consoles.sameModel(o.title, text))) return false;
         if (allWords) for (String w : words) if (!has(s, w)) return false;
         for (String w : skip) if (s.contains(stem(w))) return false;
         if (hideBroken) {

@@ -5,7 +5,7 @@ import java.net.URLEncoder;
 
 /** Trzy serwisy i adresy ich zwyklych stron wynikow: od najnizszej ceny albo od najnowszych. */
 enum Site {
-    OLX("OLX", 0xFF00A49F, 10, 3, 24, 40) {
+    OLX("OLX", 0xFF00A49F, 10, 3, 24, 60) {
         @Override String url(Query q, int page, boolean newest) {
             String slug = q.text.replaceAll("[^\\p{L}\\p{N}.+]+", "-").replaceAll("^-+|-+$", "");
             StringBuilder s = new StringBuilder("https://www.olx.pl/").append(q.category.olx).append('/');
@@ -30,7 +30,7 @@ enum Site {
             return s.toString();
         }
     },
-    VINTED("Vinted", 0xFF0A8A96, 5, 1, 9, 10) {
+    VINTED("Vinted", 0xFF0A8A96, 5, 1, 9, 20) {
         @Override String url(Query q, int page, boolean newest) {
             StringBuilder s = new StringBuilder("https://www.vinted.pl/catalog?search_text=")
                     .append(enc(q.text));

@@ -14,8 +14,8 @@ final class Consoles {
             + "|gamecube|gameboy|gba|nds|2ds|3ds|dsi|n64|snes|nes|famicom|pegasus|sega|megadrive|dreamcast|atari|commodore|amiga"
             + "|steamdeck|retroid|anbernic");
     /** Dalszy ciag nazwy: "Xbox One S", "Wii U", "Switch Lite". */
-    private static final Pattern MODEL = Pattern.compile("one|series|360|original|classic|mini|u|x|s|lite|oled|color|advance|sp|ds|xl|2|64|128"
-            + "|deck|boy|cube|drive|mega|super|entertainment|system|slim|pro|fat|phat|sony|microsoft|portable|digital");
+    private static final Pattern MODEL = Pattern.compile("one|series|360|original|classic|mini|u|x|s|lite|oled|color|advance|sp|ds|xl"
+            + "|super|entertainment|system|slim|pro|fat|phat|sony|microsoft|portable|digital");
     /** Slowa, ktorych nikt nie dopisuje do nazwy gry. */
     private static final Pattern SURE = Pattern.compile("slim|pro|fat|phat|lite|oled|\\d+(gb|tb)|gb|tb|cuh\\w*|cfi\\w*|cech\\w*|scph\\w*"
             + "|goldhen|hen|jailbreak\\w*|cfw|rgh|jtag|przerobion\\w*|okablowan\\w*|firmware|soft\\w*");
@@ -27,14 +27,23 @@ final class Consoles {
             + "|pilot\\w*|adapter\\w*|przejsciowk\\w*|karta|karty|kart|pamiec|memory|folia|szklo|szkielko|nakladk\\w*|grip\\w*|galk\\w*"
             + "|przycisk\\w*|tasm\\w*|modul\\w*|czesc|czesci|figurk\\w*|koszulk\\w*|kubek|plakat\\w*|ksiazk\\w*|czasopism\\w*|move|vr|gogle"
             + "|mikrofon\\w*|klawiatur\\w*|myszk\\w*|mata|gitara|kinect|amiibo|cartridge\\w*|kartridz\\w*|kontrolk\\w*|antena|sensor\\w*|listwa"
+            // Vinted pokazuje tez oferty z zagranicy.
+            + "|napajalnik\\w*|power|supply|sursa|shell|faceplate\\w*|cover\\w*|dangtel\\w*|djelovi|parts|piese|charger|charging|fan|fans"
+            + "|ventil\\w*|jatek\\w*|zaidim\\w*|controler\\w*|kontroll\\w*|control|gog|box|kartong\\w*|stand|stojan\\w*|remote|headphone\\w*"
+            + "|cable|spil|spill|peli|pelit|jogo|jogos|joc|jocuri|igra|igre|igric\\w*|ohjain\\w*|mando|comando|disc|disk|cd|dvd|bluray|videogame\\w*"
+            + "|pokryw\\w*|klapk\\w*|chlodnic\\w*|radiator\\w*|nozki|wifi|akumulator\\w*|bateri\\w*|pasta|capac|autocolant|adapt\\w*"
             + "|srub\\w*|zlacz\\w*|gniazd\\w*|brelok\\w*|dodat\\w*|akcesori\\w*");
+    private static final Pattern SERVICE = Pattern.compile("czysz?c[zs]?enie|naprawa|naprawy|usluga|uslugi|przerobka|przerobki|skup|repair");
+    private static final Pattern CAPACITY = Pattern.compile("\\d+(gb|tb)|gb|tb|cuh\\w*|cfi\\w*|cech\\w*|scph\\w*");
+    /** Nazwy, ktore wskazuja jedna konsole. */
+    private static final Pattern EXACT = Pattern.compile("ps[1-5]|psp|psvita|xbox|x360|switch|wii|wiiu|2ds|3ds|nds|gamecube|gameboy|dreamcast|n64");
     private static final Pattern ONLINE = Pattern.compile("psn|konto|konta|voucher\\w*|subskrypcj\\w*|steelbook\\w*|dlc|klucz|kod|kody|gamepass|doladowan\\w*");
     private static final Pattern NEUTRAL = Pattern.compile("\\d+|sprzeda\\w*|okazj\\w*|super|stan|stanie|bdb|db|idealn\\w*|bardzo|dobr\\w*|ladn\\w*"
             + "|now[aye]|nowk\\w*|uzywan\\w*|sprawn\\w*|dziala\\w*|sony|microsoft|oryginal\\w*|czarn\\w*|bial\\w*|szar\\w*|czerwon\\w*|niebiesk\\w*"
             + "|srebrn\\w*|zlot\\w*|zielon\\w*|rozow\\w*|kolor\\w*|komplet\\w*|zestaw\\w*|wersj\\w*|model|pal|edycj\\w*|limit\\w*|jak|w|x|s|gwarancj\\w*"
             + "|tanio|pilnie|polecam|sam|sama|samo|sztuk\\w*|szt|black|white|the|wysylk\\w*|generacj\\w*|pl|polsk\\w*|cyfrow\\w*|digital|bez|uszkodz\\w*"
             + "|niekompletn\\w*|malo|czyszcz\\w*|serwis\\w*|po|przeglad\\w*|swiat\\w*|prezent\\w*|video|domow\\w*|przenosn\\w*|stacjonarn\\w*"
-            + "|retro|gaming\\w*|firmy|marki|odnowion\\w*|a|b|c|d");
+            + "|mega|[a-z]\\d{3,}|retro|gaming\\w*|firmy|marki|odnowion\\w*|a|b|c|d");
     private static final Pattern JOIN = Pattern.compile("\\+|z|ze|i|oraz|plus|and|with");
     private static final Pattern NAMES = Pattern.compile("ps[1-5]|psp|psvita|vita|playstation|xbox|x360|nintendo|wii|wiiu|gamecube|gameboy|dreamcast");
 
@@ -42,28 +51,47 @@ final class Consoles {
 
     static boolean isConsole(String title) {
         List<String> t = words(title);
+        if (find(t, SERVICE) >= 0) return false;
         int item = find(t, ITEM), console = head(t), platform = find(t, PLATFORM);
+        if (platform >= 0) {
+            // "NIOH 2 konsola PS4" i "Hitman 2 PS4": obca nazwa przed konsola to tytul gry.
+            int first = console >= 0 ? Math.min(console, platform) : platform;
+            for (int i = 0; i < first; i++) {
+                boolean joined = i + 1 < t.size() && is(t, i, JOIN);
+                if (!joined && !is(t, i, NEUTRAL) && !(console == first && is(t, i, ITEM))) return false;
+            }
+        }
         if (console >= 0) {
             // "Konsola PS4 + pad", "PS4 z padem, konsola", "pad i konsola"; ale nie "Kabel konsola PS4".
-            return item < 0 || item > console || platform >= 0 && platform < item || JOIN.matcher(t.get(console - 1)).matches();
+            return item < 0 || item > console || platform >= 0 && platform < item || is(t, console - 1, JOIN);
         }
         if (find(t, ONLINE) >= 0) return false;
         if (platform < 0) return item < 0;
-        for (int i = 0; i < platform; i++) if (!NEUTRAL.matcher(t.get(i)).matches()) return false;
 
         int i = platform + 1;
-        boolean sure = false;
+        boolean sure = false, strange = false;
         for (; i < t.size() && (is(t, i, MODEL) || is(t, i, PLATFORM)); i++) sure |= is(t, i, SURE);
         for (int k = i; k < t.size(); k++) {
-            if (is(t, k, JOIN) || is(t, k, SURE)) return true;
-            if (is(t, k, ITEM)) return sure && k > i; // "PS4 Slim 2 pady" tak, "PS4 Slim zasilacz" nie
-            if (!is(t, k, NEUTRAL)) {
-                if (sure) return true;
-                for (int m = k; m < t.size(); m++) if (is(t, m, SURE)) return true;
-                return false; // "PS4 God of War"
+            if (is(t, k, CAPACITY)) return true;
+            if (is(t, k, JOIN)) {
+                if (k + 1 < t.size() && (is(t, k + 1, MODEL) || is(t, k + 1, PLATFORM))) continue; // "PS4 Slim i Fat, czesci"
+                return sure || !strange;
             }
+            // "PS4 Slim 2 pady" tak, "PS4 Slim zasilacz" nie
+            if (is(t, k, ITEM)) return sure && !strange && k > i && t.get(k - 1).matches("\\d");
+            if (is(t, k, SURE)) sure = true;
+            else if (!is(t, k, NEUTRAL) && !is(t, k, MODEL) && !is(t, k, PLATFORM)) strange = true;
         }
-        return true;
+        return sure || !strange; // "PS4 God of War" odpada
+    }
+
+    /** Czy tytul mowi najpierw o tej konsoli, o ktora pytamy: "PS3 Slim, zamiana na PS4" to nie jest PS4. */
+    static boolean sameModel(String title, String asked) {
+        List<String> t = words(title), a = words(asked);
+        int wanted = find(a, EXACT);
+        if (wanted < 0) return true;
+        int first = find(t, EXACT);
+        return first >= 0 && t.get(first).equals(a.get(wanted));
     }
 
     /** Czy ktos wpisal sama nazwe konsoli, na przyklad "Playstation 4" albo "xbox one s 1tb". */
@@ -87,8 +115,9 @@ final class Consoles {
     private static int head(List<String> t) {
         for (int i = 0; i < t.size(); i++) {
             String w = t.get(i);
-            if (!w.startsWith("konsol") && !w.matches("consol[ae]s?") || w.equals("konsoli")) continue;
-            if (i > 0 && t.get(i - 1).matches("na|do|dla|od|pod|w|for|pour|fur")) continue;
+            if (!w.matches("(k|c)on[sz]ol\\w*") || w.equals("konsoli")) continue;
+            if (i > 0 && t.get(i - 1).matches("na|do|dla|od|pod|w|for|pour|fur|pentru|pro")) continue;
+            if (i + 2 < t.size() && t.get(i + 1).matches("na|do|dla|for|pentru|pro") && is(t, i + 2, PLATFORM)) continue; // "konsola do PS4"
             return i;
         }
         return -1;
@@ -104,7 +133,7 @@ final class Consoles {
     }
 
     private static List<String> words(String s) {
-        String n = Query.norm(s).replaceAll("game\\s?boy", "gameboy").replaceAll("game\\s?cube", "gamecube")
+        String n = Query.norm(s).replaceAll("\\bx[\\s-]box", "xbox").replaceAll("game\\s?boy", "gameboy").replaceAll("game\\s?cube", "gamecube")
                 .replaceAll("game\\s?pass", "gamepass").replaceAll("mega\\s?drive", "megadrive").replaceAll("ps\\s?vita", "psvita")
                 .replaceAll("joy[\\s-]?con", "joycon").replaceAll("steam\\s?deck", "steamdeck")
                 .replaceAll("(ps|playstation)[\\s-]?(plus|store|network)", "psn").replaceAll("(ps[1-5])(?=\\p{L})", "$1 ");

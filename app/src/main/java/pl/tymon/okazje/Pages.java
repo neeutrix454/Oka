@@ -19,12 +19,14 @@ final class Pages {
     /** Cena "od" w adresie i cena, do ktorej wszystko juz widzielismy (zlotowki, -1 = nic). */
     int from, reached;
     boolean end;
+    private final int to;
     private boolean again;
     private final Set<String> seen = new HashSet<>();
 
-    Pages(String text, int from) {
+    Pages(String text, int from, int to) {
         this.text = text;
         this.from = from;
+        this.to = to;
         this.reached = from;
     }
 
@@ -60,6 +62,10 @@ final class Pages {
     }
 
     private void restart(int price) {
+        if (to >= 0 && price >= to) {
+            end = true;
+            return;
+        }
         from = price;
         reached = price;
         page = 1;
