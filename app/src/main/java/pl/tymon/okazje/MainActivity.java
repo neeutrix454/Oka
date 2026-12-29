@@ -1,0 +1,596 @@
+package pl.tymon.okazje;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.graphics.Insets;
+import android.graphics.Outline;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
+import android.view.WindowInsets;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.BaseAdapter;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.TextView;
+import android.widget.Toast;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+
+public class MainActivity extends Activity implements SiteLoader.Listener {
+    private static final int HISTORY = 8;
+
+    private final List<Offer> offers = new ArrayList<>();
+    private final Map<Site, SiteLoader> loaders = new EnumMap<>(Site.class);
+    private final Map<Site, TextView> siteChips = new EnumMap<>(Site.class);
+    private final Images images = new Images();
+    private final Results results = new Results();
+    private SharedPreferences prefs;
+    private FrameLayout webs;
+    private ListView list;
+    private EditText text, from, to, skip;
+    private LinearLayout screen, history, checkBar;
+    private TextView status, more, checkText;
+    private SiteLoader checking;
+    private OnBackInvokedCallback back;
+    private boolean searched;
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        prefs = getSharedPreferences("okazje", MODE_PRIVATE);
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(getColor(R.color.bg));
+        root.setOnApplyWindowInsetsListener((v, in) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()
+                        | WindowInsets.Type.ime());
+                v.setPadding(i.left, i.top, i.right, i.bottom);
+            } else {
+                v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(),
+                        in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
+            }
+            return in;
+        });
+
+        // Strony serwisow laduja sie pod lista; widac je tylko podczas weryfikacji.
+        webs = new FrameLayout(this);
+        root.addView(webs, new FrameLayout.LayoutParams(-1, -1));
+
+        list = new ListView(this);
+        list.setDivider(new ColorDrawable(getColor(R.color.line)));
+        list.setDividerHeight(1);
+        list.setHeaderDividersEnabled(false);
+        list.setFooterDividersEnabled(false);
+        list.setItemsCanFocus(true);
+        list.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        View top = top();
+        list.addHeaderView(header(), null, false);
+        list.addFooterView(footer(), null, false);
+        list.setAdapter(results);
+        list.setOnItemClickListener((p, v, position, id) -> {
+            Object o = p.getItemAtPosition(position);
+            if (o instanceof Offer) open(((Offer) o).url);
+        });
+        screen = column();
+        screen.setBackgroundColor(getColor(R.color.bg));
+        screen.setClickable(true); // dotyk nie trafia w strony pod spodem
+        screen.addView(top);
+        screen.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(screen, new FrameLayout.LayoutParams(-1, -1));
+
+        checkBar = checkBar();
+        root.addView(checkBar, new FrameLayout.LayoutParams(-1, dp(84), Gravity.TOP));
+        setContentView(root);
+
+        String script = readScript();
+        for (Site s : Site.values()) loaders.put(s, new SiteLoader(s, webs, script, this));
+        showHistory();
+        refresh();
+    }
+
+    @Override protected void onDestroy() {
+        for (SiteLoader l : loaders.values()) l.destroy();
+        images.close();
+        super.onDestroy();
+    }
+
+    // ---------- ekran ----------
+
+    /** Pole wyszukiwania: zawsze widoczne nad lista. */
+    private View top() {
+        text = field("Czego szukasz?", InputType.TYPE_CLASS_TEXT, 100);
+        text.setTextSize(18);
+        text.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        text.setText(prefs.getString("text", ""));
+        TextView go = button("Szukaj", true);
+        go.setOnClickListener(v -> search());
+        LinearLayout first = row();
+        first.addView(text, new LinearLayout.LayoutParams(0, dp(52), 1));
+        first.addView(go, margin(new LinearLayout.LayoutParams(-2, dp(52)), 8, 0));
+        first.setPadding(dp(16), dp(12), dp(16), dp(4));
+        first.setFocusableInTouchMode(true); // klawiatura nie wyskakuje od razu po starcie
+        return first;
+    }
+
+    private View header() {
+        LinearLayout box = column();
+        box.setPadding(dp(16), 0, dp(16), dp(8));
+
+        from = field("Od zł", InputType.TYPE_CLASS_NUMBER, 7);
+        from.setText(prefs.getString("from", ""));
+        to = field("Do zł", InputType.TYPE_CLASS_NUMBER, 7);
+        to.setText(prefs.getString("to", ""));
+        skip = field("Pomiń słowa", InputType.TYPE_CLASS_TEXT, 100);
+        skip.setText(prefs.getString("skip", ""));
+        LinearLayout second = row();
+        second.addView(from, new LinearLayout.LayoutParams(0, dp(48), 2));
+        second.addView(to, margin(new LinearLayout.LayoutParams(0, dp(48), 2), 8, 0));
+        second.addView(skip, margin(new LinearLayout.LayoutParams(0, dp(48), 4), 8, 0));
+        box.addView(second, margin(new LinearLayout.LayoutParams(-1, -2), 0, 8));
+        for (EditText e : new EditText[]{text, from, to, skip}) {
+            e.setOnEditorActionListener((v, action, key) -> {
+                if (action != EditorInfo.IME_ACTION_SEARCH) return false;
+                search();
+                return true;
+            });
+        }
+
+        LinearLayout sites = row();
+        for (Site s : Site.values()) {
+            TextView c = chip();
+            c.setOnClickListener(v -> tapSite(s));
+            siteChips.put(s, c);
+            sites.addView(c, margin(new LinearLayout.LayoutParams(-2, dp(48)), sites.getChildCount() == 0 ? 0 : 8, 0));
+        }
+        box.addView(scroll(sites), margin(new LinearLayout.LayoutParams(-1, -2), 0, 8));
+
+        LinearLayout options = row();
+        options.addView(option("allWords", "Wszystkie słowa w tytule"));
+        options.addView(option("hideBroken", "Bez uszkodzonych"), margin(new LinearLayout.LayoutParams(-2, dp(48)), 8, 0));
+        options.addView(option("shipping", "OLX: kup z przesyłką"), margin(new LinearLayout.LayoutParams(-2, dp(48)), 8, 0));
+        options.addView(option("fees", "Licz z opłatą serwisu", false), margin(new LinearLayout.LayoutParams(-2, dp(48)), 8, 0));
+        box.addView(scroll(options), margin(new LinearLayout.LayoutParams(-1, -2), 0, 4));
+
+        history = row();
+        box.addView(scroll(history));
+
+        status = label(14, R.color.muted);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        box.addView(status, margin(new LinearLayout.LayoutParams(-1, -2), 0, 8));
+        return box;
+    }
+
+    private View footer() {
+        FrameLayout box = new FrameLayout(this);
+        box.setPadding(dp(16), dp(12), dp(16), dp(24));
+        more = button("Pokaż droższe", false);
+        more.setOnClickListener(v -> {
+            for (SiteLoader l : loaders.values()) if (enabled(l.site)) l.more();
+        });
+        box.addView(more, new FrameLayout.LayoutParams(-1, dp(52)));
+        return box;
+    }
+
+    private LinearLayout checkBar() {
+        LinearLayout bar = row();
+        bar.setBackgroundColor(getColor(R.color.surface));
+        bar.setPadding(dp(16), dp(8), dp(12), dp(8));
+        checkText = label(14, R.color.text);
+        checkText.setMaxLines(3);
+        bar.addView(checkText, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView done = button("Wróć", true);
+        done.setOnClickListener(v -> closeCheck());
+        bar.addView(done, margin(new LinearLayout.LayoutParams(-2, dp(48)), 12, 0));
+        bar.setVisibility(View.GONE);
+        return bar;
+    }
+
+    // ---------- szukanie ----------
+
+    private void search() {
+        String what = text.getText().toString().trim();
+        if (Query.plain(what).replaceAll("[^\\p{L}\\p{N}]", "").isEmpty()) {
+            text.requestFocus();
+            status.setText("Wpisz, czego szukasz, na przykład „thinkpad t480”.");
+            return;
+        }
+        int low = number(from), high = number(to);
+        if (low >= 0 && high >= 0 && low > high) {
+            status.setText("Cena „od” jest wyższa niż „do”. Popraw kwoty i szukaj ponownie.");
+            return;
+        }
+        boolean any = false;
+        for (Site s : Site.values()) any |= enabled(s);
+        if (!any) {
+            status.setText("Włącz co najmniej jeden serwis.");
+            return;
+        }
+        InputMethodManager ime = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        ime.hideSoftInputFromWindow(text.getWindowToken(), 0);
+        text.clearFocus();
+
+        prefs.edit().putString("text", what).putString("from", from.getText().toString())
+                .putString("to", to.getText().toString()).putString("skip", skip.getText().toString()).apply();
+        remember(what);
+        searched = true;
+        offers.clear();
+        results.notifyDataSetChanged();
+        Query q = query();
+        for (SiteLoader l : loaders.values()) if (enabled(l.site)) l.start(q); else l.stop();
+        refresh();
+    }
+
+    private Query query() {
+        return new Query(text.getText().toString(), number(from), number(to), skip.getText().toString(),
+                on("allWords", true), on("hideBroken", true), on("shipping", true));
+    }
+
+    @Override public void onOffers(List<Offer> fresh) {
+        offers.addAll(fresh);
+        sort();
+    }
+
+    @Override public void onState(SiteLoader l) {
+        if (checking == l && l.state != SiteLoader.State.CHECK && l.state != SiteLoader.State.ERROR) closeCheck();
+        refresh();
+    }
+
+    private void sort() {
+        boolean fees = on("fees", false);
+        Collections.sort(offers, Comparator.comparingLong((Offer o) -> fees ? o.total : o.price)
+                .thenComparingLong(o -> o.total));
+        results.notifyDataSetChanged();
+    }
+
+    private void tapSite(Site s) {
+        SiteLoader l = loaders.get(s);
+        if (enabled(s) && l.state == SiteLoader.State.CHECK) {
+            openCheck(l);
+        } else if (enabled(s) && (l.state == SiteLoader.State.ERROR || l.state == SiteLoader.State.CHANGED)) {
+            l.retry();
+        } else {
+            boolean now = !enabled(s);
+            prefs.edit().putBoolean("site_" + s.name(), now).apply();
+            if (!now) {
+                l.stop();
+                offers.removeIf(o -> o.site == s);
+                results.notifyDataSetChanged();
+            } else if (searched) {
+                l.start(query());
+            }
+            refresh();
+        }
+    }
+
+    private void refresh() {
+        boolean loading = false, canMore = false;
+        String problem = null;
+        for (SiteLoader l : loaders.values()) {
+            boolean on = enabled(l.site);
+            String name = l.site.label;
+            if (on) switch (l.state) {
+                case LOADING: loading = true; name += " …"; break;
+                case DONE: name += " " + l.matched; canMore |= !l.end; break;
+                case CHECK:
+                    name += " – otwórz";
+                    problem = l.site.label + " chce potwierdzenia lub nie wczytał wyników. Dotknij jego nazwy powyżej, żeby otworzyć stronę.";
+                    break;
+                case CHANGED:
+                    name += " – ponów";
+                    problem = "Nie umiem odczytać strony " + l.site.label + ". Serwis mógł zmienić jej budowę.";
+                    break;
+                case ERROR:
+                    name += " – ponów";
+                    problem = "Brak połączenia z " + l.site.label + ". Sprawdź internet i dotknij jego nazwy.";
+                    break;
+                default: break;
+            }
+            TextView c = siteChips.get(l.site);
+            c.setText(name);
+            paint(c, on);
+        }
+        status.setTextColor(getColor(problem != null ? R.color.warn : R.color.muted));
+        if (problem != null) status.setText(problem);
+        else if (loading) status.setText(offers.isEmpty() ? "Szukam najniższych cen…" : "Znalezione: " + offers.size() + ". Szukam dalej…");
+        else if (!searched) status.setText("Tylko oferty „kup teraz”, od najniższej ceny.");
+        else if (offers.isEmpty()) status.setText("Brak pasujących ofert. Zmień cenę, skróć nazwę albo wyłącz „Wszystkie słowa w tytule”.");
+        else status.setText("Ofert: " + offers.size() + ", od najtańszej. Ceny bez dostawy.");
+        more.setVisibility(searched && !loading && canMore ? View.VISIBLE : View.GONE);
+    }
+
+    // ---------- weryfikacja na stronie serwisu ----------
+
+    private void openCheck(SiteLoader l) {
+        checking = l;
+        checkText.setText(l.site.label + ": jeśli strona prosi o potwierdzenie, zrób to tutaj. Gdy pokażą się oferty, wrócę do listy.");
+        webs.setPadding(0, dp(84), 0, 0);
+        checkBar.setVisibility(View.VISIBLE);
+        screen.setVisibility(View.GONE);
+        l.show(true);
+        if (Build.VERSION.SDK_INT >= 33) {
+            back = this::closeCheck;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back);
+        }
+    }
+
+    private void closeCheck() {
+        if (checking == null) return;
+        SiteLoader l = checking;
+        checking = null;
+        l.show(false);
+        webs.setPadding(0, 0, 0, 0);
+        checkBar.setVisibility(View.GONE);
+        screen.setVisibility(View.VISIBLE);
+        if (Build.VERSION.SDK_INT >= 33 && back != null) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(back);
+            back = null;
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() {
+        if (checking != null) closeCheck(); else super.onBackPressed();
+    }
+
+    // ---------- historia ----------
+
+    private void remember(String what) {
+        List<String> all = past();
+        all.removeIf(s -> s.equalsIgnoreCase(what));
+        all.add(0, what);
+        prefs.edit().putString("history", TextUtils.join("\n", all.subList(0, Math.min(HISTORY, all.size())))).apply();
+        showHistory();
+    }
+
+    private List<String> past() {
+        List<String> all = new ArrayList<>();
+        for (String s : prefs.getString("history", "").split("\n")) if (!s.isEmpty()) all.add(s);
+        return all;
+    }
+
+    private void showHistory() {
+        history.removeAllViews();
+        for (String s : past()) {
+            TextView t = label(15, R.color.accent);
+            t.setText(s);
+            t.setSingleLine();
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            t.setPadding(0, 0, dp(20), 0);
+            t.setMinHeight(dp(48));
+            t.setOnClickListener(v -> {
+                text.setText(s);
+                search();
+            });
+            history.addView(t);
+        }
+    }
+
+    // ---------- lista ----------
+
+    private static final class Row {
+        ImageView image;
+        TextView title, price, total, meta;
+    }
+
+    private final class Results extends BaseAdapter {
+        @Override public int getCount() { return offers.size(); }
+        @Override public Offer getItem(int i) { return offers.get(i); }
+        @Override public long getItemId(int i) { return i; }
+
+        @Override public View getView(int i, View old, ViewGroup parent) {
+            LinearLayout line = (LinearLayout) old;
+            if (line == null) {
+                line = row();
+                line.setGravity(Gravity.TOP);
+                line.setPadding(dp(16), dp(12), dp(16), dp(12));
+                Row r = new Row();
+                r.image = new ImageView(MainActivity.this);
+                r.image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                r.image.setBackgroundColor(getColor(R.color.line));
+                r.image.setClipToOutline(true);
+                r.image.setOutlineProvider(new ViewOutlineProvider() {
+                    @Override public void getOutline(View v, Outline o) {
+                        o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(8));
+                    }
+                });
+                line.addView(r.image, new LinearLayout.LayoutParams(dp(92), dp(92)));
+                LinearLayout words = column();
+                r.price = label(20, R.color.text);
+                r.price.setTypeface(Typeface.DEFAULT_BOLD);
+                r.total = label(13, R.color.muted);
+                r.title = label(15, R.color.text);
+                r.title.setMaxLines(2);
+                r.title.setEllipsize(TextUtils.TruncateAt.END);
+                r.meta = label(13, R.color.muted);
+                r.meta.setMaxLines(2);
+                r.meta.setEllipsize(TextUtils.TruncateAt.END);
+                words.addView(r.price);
+                words.addView(r.total);
+                words.addView(r.title, margin(new LinearLayout.LayoutParams(-1, -2), 0, 2));
+                words.addView(r.meta, margin(new LinearLayout.LayoutParams(-1, -2), 0, 4));
+                line.addView(words, margin(new LinearLayout.LayoutParams(0, -2, 1), 12, 0));
+                line.setTag(r);
+            }
+            Row r = (Row) line.getTag();
+            Offer o = offers.get(i);
+            r.price.setText(Offer.money(o.price));
+            r.total.setText(Offer.money(o.total) + " z opłatą serwisu");
+            r.total.setVisibility(o.total > o.price ? View.VISIBLE : View.GONE);
+            r.title.setText(o.title);
+            StringBuilder m = new StringBuilder(o.site.label);
+            if (!o.condition.isEmpty()) m.append(" · ").append(o.condition);
+            if (!o.place.isEmpty()) m.append(" · ").append(o.place);
+            r.meta.setText(m);
+            r.meta.setCompoundDrawablePadding(dp(6));
+            GradientDrawable dot = new GradientDrawable();
+            dot.setShape(GradientDrawable.OVAL);
+            dot.setColor(o.site.color);
+            dot.setSize(dp(8), dp(8));
+            r.meta.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, null, null);
+            images.into(r.image, o.image, dp(92));
+            return line;
+        }
+    }
+
+    // ---------- drobiazgi ----------
+
+    private void open(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "Nie ma aplikacji, która otworzy ten link.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private String readScript() {
+        try (InputStream in = getAssets().open("extract.js")) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            return out.toString("UTF-8");
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static int number(EditText e) {
+        String s = e.getText().toString().trim();
+        return s.isEmpty() ? -1 : Integer.parseInt(s);
+    }
+
+    private boolean on(String key, boolean def) { return prefs.getBoolean(key, def); }
+    private boolean enabled(Site s) { return prefs.getBoolean("site_" + s.name(), true); }
+    private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    private LinearLayout row() {
+        LinearLayout l = new LinearLayout(this);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
+    }
+
+    private LinearLayout column() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    private HorizontalScrollView scroll(View v) {
+        HorizontalScrollView s = new HorizontalScrollView(this);
+        s.setHorizontalScrollBarEnabled(false);
+        s.addView(v);
+        return s;
+    }
+
+    private LinearLayout.LayoutParams margin(LinearLayout.LayoutParams p, int start, int top) {
+        p.setMarginStart(dp(start));
+        p.topMargin = dp(top);
+        return p;
+    }
+
+    private TextView label(int sp, int color) {
+        TextView t = new TextView(this);
+        t.setTextSize(sp);
+        t.setTextColor(getColor(color));
+        return t;
+    }
+
+    private EditText field(String hint, int type, int max) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setInputType(type);
+        e.setSingleLine();
+        e.setTextSize(16);
+        e.setTextColor(getColor(R.color.text));
+        e.setHintTextColor(getColor(R.color.muted));
+        e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)});
+        e.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        e.setPadding(dp(12), 0, dp(12), 0);
+        e.setBackground(shape(getColor(R.color.surface), getColor(R.color.line)));
+        return e;
+    }
+
+    private TextView button(String s, boolean strong) {
+        TextView b = label(16, strong ? R.color.on_accent : R.color.accent);
+        b.setText(s);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(18), 0, dp(18), 0);
+        b.setBackground(ripple(shape(getColor(strong ? R.color.accent : R.color.surface),
+                getColor(strong ? R.color.accent : R.color.line))));
+        return b;
+    }
+
+    private TextView chip() {
+        TextView c = label(14, R.color.text);
+        c.setGravity(Gravity.CENTER);
+        c.setSingleLine();
+        c.setPadding(dp(14), 0, dp(14), 0);
+        return c;
+    }
+
+    private View option(String key, String name) { return option(key, name, true); }
+
+    private View option(String key, String name, boolean def) {
+        TextView c = chip();
+        c.setText(name);
+        c.setLayoutParams(new LinearLayout.LayoutParams(-2, dp(48)));
+        paint(c, on(key, def));
+        c.setOnClickListener(v -> {
+            boolean now = !on(key, def);
+            prefs.edit().putBoolean(key, now).apply();
+            paint(c, now);
+            if (key.equals("fees")) sort();
+            else if (searched) search();
+        });
+        return c;
+    }
+
+    private void paint(TextView c, boolean on) {
+        c.setSelected(on);
+        c.setTextColor(getColor(on ? R.color.on_accent : R.color.muted));
+        c.setBackground(ripple(shape(getColor(on ? R.color.accent : R.color.bg), getColor(on ? R.color.accent : R.color.line))));
+    }
+
+    private GradientDrawable shape(int fill, int line) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(fill);
+        g.setCornerRadius(dp(10));
+        g.setStroke(dp(1), line);
+        return g;
+    }
+
+    private RippleDrawable ripple(GradientDrawable g) {
+        return new RippleDrawable(ColorStateList.valueOf(0x33808080), g, null);
+    }
+}

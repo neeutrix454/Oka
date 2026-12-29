@@ -1,0 +1,27 @@
+# Okazje
+
+Aplikacja na Androida (8.0 i nowsze), która szuka naraz na OLX, Allegro Lokalnie i Vinted.
+Pokazuje tylko dostępne oferty „kup teraz”, od najniższej ceny.
+
+## Pobieranie
+
+[Okazje.apk](https://github.com/neeutrix454/Oka/releases/download/najnowsza/Okazje.apk)
+
+Przy pierwszej instalacji Android zapyta o zgodę na instalowanie aplikacji z przeglądarki.
+
+## Co trafia na listę
+
+- **OLX:** oferty z zakupem z przesyłką. Filtr „OLX: kup z przesyłką” można wyłączyć.
+- **Allegro Lokalnie:** tylko „Kup teraz”, bez licytacji i ogłoszeń.
+- **Vinted:** bez sprzedanych i zarezerwowanych.
+
+Cena na liście nie zawiera dostawy. Jeśli serwis podaje opłatę ochronną, widać ją pod ceną.
+Filtr „Licz z opłatą serwisu” sortuje według ceny z tą opłatą.
+
+## Jak to działa
+
+Aplikacja otwiera zwykłe strony wyników w przeglądarce telefonu (WebView) i czyta z nich oferty
+(`app/src/main/assets/extract.js`). Nie loguje się i niczego nie kupuje. Dotknięcie oferty otwiera ją w serwisie.
+Jeśli serwis poprosi o potwierdzenie, że jesteś człowiekiem, robisz to sam na jego stronie.
+
+Gdy serwis zmieni budowę strony, trzeba poprawić `extract.js`. Test: `node tests/extract.test.js`.

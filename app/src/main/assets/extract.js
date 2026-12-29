@@ -1,0 +1,163 @@
+/* Czyta oferty z otwartej strony wynikow. Zwraca JSON:
+   {state: ok | empty | check | changed | wait, offers: [...]}.
+   Niczego nie klika i niczego nie wysyla. */
+(function () {
+  'use strict';
+  if (window.__okazjeStara) return JSON.stringify({ state: 'wait', offers: [] });
+
+  var host = location.hostname, offers = [], seen = {}, cards = 0, typed = 0;
+
+  function raw(el) { return el ? (el.innerText || el.textContent || '') : ''; }
+  function text(el) { return raw(el).replace(/\s+/g, ' ').trim(); }
+
+  // "1 234,56 zl", "29 ,99 zl", "1,234.56 PLN" -> liczba
+  function number(s) {
+    s = s.replace(/[^\d.,]/g, '').replace(/[.,]+$/, '');
+    var i = Math.max(s.lastIndexOf('.'), s.lastIndexOf(','));
+    if (i >= 0 && s.length - i - 1 <= 2) s = s.slice(0, i).replace(/[.,]/g, '') + '.' + s.slice(i + 1);
+    else s = s.replace(/[.,]/g, '');
+    var n = parseFloat(s);
+    return isFinite(n) ? n : null;
+  }
+  function amounts(s) {
+    return ((s || '').match(/\d[\d \u00a0\u202f.,]*(?:zł|PLN)/gi) || []).map(number)
+      .filter(function (n) { return n !== null; });
+  }
+  function image(el) {
+    var imgs = el ? el.querySelectorAll('img') : [];
+    for (var i = 0; i < imgs.length; i++) {
+      var s = imgs[i].getAttribute('src') || '';
+      if (!/^(https?:)?\/\//.test(s)) s = imgs[i].getAttribute('data-src') || '';
+      if (/^(https?:)?\/\//.test(s) && !/\.svg|no_thumbnail/.test(s)) return new URL(s, location.href).href;
+    }
+    return '';
+  }
+  function add(o) {
+    if (!o.id || seen[o.id]) return;
+    seen[o.id] = true;
+    offers.push(o);
+  }
+
+  function olx() {
+    var state = {};
+    try {
+      var s = window.__PRERENDERED_STATE__;
+      if (typeof s === 'string') s = JSON.parse(s);
+      s.listing.listing.ads.forEach(function (ad) {
+        var m = /-ID(\w+)\.html/.exec(ad.url || '');
+        if (m) state[m[1]] = ad;
+      });
+    } catch (e) { /* strona bez tych danych: wystarcza karty */ }
+
+    function push(id, url, title, price, total, place, cond, img) {
+      var ad = state[id] || {}, reg = (ad.price || {}).regularPrice || {};
+      if (ad.isActive === false) return;
+      if (price == null && reg.value > 0 && (reg.currencyCode || 'PLN') === 'PLN') price = reg.value;
+      if (price == null) return; // "Za darmo", "Zamienie"
+      add({ id: id, url: url, title: title || ad.title, match: title || ad.title, price: price, total: total,
+        place: place || (ad.location || {}).cityName || '', cond: cond,
+        img: img || (ad.photos || [])[0] || '' });
+    }
+
+    document.querySelectorAll('[data-cy="l-card"]').forEach(function (card) {
+      var a = card.querySelector('a[href*="/oferta/"]');
+      var m = a && /-ID(\w+)\.html/.exec(a.href);
+      if (!m || !/(^|\.)olx\.pl$/.test(new URL(a.href).hostname)) return;
+      cards++;
+      var body = raw(card), h = card.querySelector('h4, h6, h3');
+      var p = card.querySelector('[data-testid="ad-price"]');
+      var fee = /([\d \u00a0\u202f.,]+zł)\s*z Pakietem/i.exec(body);
+      var where = card.querySelector('[data-testid="location-date"]');
+      var c = /^\s*(Nowe|Używane|Uszkodzone|Odnowione[^\n]*|Powystawowe[^\n]*)\s*$/im.exec(body);
+      // Bez elementu ceny: pierwsza kwota pod tytulem.
+      var after = h ? body.split(raw(h)).pop() : body;
+      var price = p ? amounts(raw(p))[0] : amounts(after)[0];
+      push(m[1], a.href.split('?')[0], text(h) || text(a), price == null ? null : price,
+        fee ? number(fee[1]) : null, where ? text(where).split(' - ')[0] : '', c ? c[1].trim() : '', image(card));
+    });
+    if (!cards) Object.keys(state).forEach(function (id) {
+      cards++;
+      push(id, state[id].url, state[id].title, null, null, '', '', '');
+    });
+    typed = cards;
+  }
+
+  function vinted() {
+    document.querySelectorAll('a[href*="/items/"]').forEach(function (a) {
+      var m = /\/items\/(\d+)/.exec(a.getAttribute('href') || '');
+      if (!m || seen[m[1]]) return;
+      // Karta = najmniejszy element z cena, ktory opisuje tylko te jedna rzecz.
+      var card = a;
+      while (card && !amounts(raw(card)).length) card = card.parentElement;
+      if (!card) return;
+      var others = card.querySelectorAll('a[href*="/items/"]');
+      for (var i = 0; i < others.length; i++) {
+        if (others[i].getAttribute('href').indexOf('/items/' + m[1]) < 0) return;
+      }
+      cards++;
+      var img = card.querySelector('img');
+      var label = a.getAttribute('title') || a.getAttribute('aria-label') || (img && img.alt) || text(a);
+      var body = raw(card), all = amounts(body);
+      if (/^\s*(sprzedan[eya]|sold|zarezerwowan[eya]|reserved)\s*$/im.test(body)) return;
+      var p = card.querySelector('[data-testid$="--price-text"]');
+      var price = p && amounts(raw(p)).length ? amounts(raw(p))[0] : all[Math.max(0, all.length - 2)];
+      var total = all[all.length - 1];
+      var c = /(?:condition|stan)\s*:\s*([^,]+)/i.exec(label);
+      var title = label.split(/,\s*(?:brand|marka|model|condition|stan|size|rozmiar)\s*:/i)[0].trim();
+      add({ id: m[1], url: 'https://www.vinted.pl/items/' + m[1], title: title || label, match: label,
+        price: price, total: total > price ? total : null, place: '', cond: c ? c[1].trim() : '', img: image(card) });
+    });
+    typed = cards;
+  }
+
+  function lokalnie() {
+    var conds = {};
+    document.querySelectorAll('script[type="application/ld+json"]').forEach(function (s) {
+      try {
+        (JSON.parse(s.textContent).itemListElement || []).forEach(function (e) {
+          var it = e.item || {}, c = String(it.itemCondition || '').split('/').pop();
+          if (it.url) conds[new URL(it.url).pathname] = { NewCondition: 'Nowe', UsedCondition: 'Używane',
+            DamagedCondition: 'Uszkodzone', RefurbishedCondition: 'Odnowione' }[c] || '';
+        });
+      } catch (e) { /* inny blok danych */ }
+    });
+    document.querySelectorAll('a[href*="/oferta/"]').forEach(function (a) {
+      var u = new URL(a.href), id = u.pathname.split('/oferta/')[1];
+      if (!/(^|\.)allegrolokalnie\.pl$/.test(u.hostname) || !id || seen[id]) return;
+      var card = a.closest('article, .mlc-itembox') || a;
+      var h = card.querySelector('.mlc-itembox__title, h3, h2');
+      if (!h) return;
+      cards++;
+      var t = card.querySelector('.mlc-itembox__offer-type'), body = raw(card);
+      var kind = t ? t.className + ' ' + text(t) : (/^\s*(Kup teraz|Licytacja|Ogłoszenie)\s*$/im.exec(body) || [''])[0];
+      if (kind.trim()) typed++;
+      if (!/buy_now|kup teraz/i.test(kind)) return; // licytacje i zwykle ogloszenia odpadaja
+      var box = card.querySelectorAll('.ml-offer-price'), price = null;
+      if (box.length) {
+        var last = box[box.length - 1];
+        var zl = last.querySelector('.ml-offer-price__dollars'), gr = last.querySelector('.ml-offer-price__cents');
+        price = zl ? number(zl.textContent.replace(/\D/g, '') + '.' + ((gr ? gr.textContent : '').replace(/\D/g, '') || '0'))
+          : amounts(last.textContent.replace(/\s+/g, ' ')).pop();
+      }
+      if (price == null) price = amounts(card.textContent.replace(/\s+/g, ' ').split(/Kup teraz/i).pop())[0];
+      if (price == null) return;
+      add({ id: id, url: u.origin + u.pathname, title: text(h), match: text(h), price: price, total: null,
+        place: text(card.querySelector('.mlc-itembox__location')), img: image(card),
+        cond: conds[u.pathname] || (/STAN:\s*NOWY/i.test(body) ? 'Nowe' : '') });
+    });
+  }
+
+  if (/olx\.pl$/.test(host)) olx();
+  else if (/vinted\.pl$/.test(host)) vinted();
+  else if (/allegrolokalnie\.pl$/.test(host)) lokalnie();
+
+  var state = 'wait', body = raw(document.body);
+  if (cards) state = typed ? 'ok' : 'changed';
+  else if (document.readyState === 'complete') {
+    var frame = document.querySelector('iframe[src*="captcha"], iframe[src*="challenge"], #challenge-form, #cf-challenge-running');
+    if (frame || /just a moment|captcha|access denied|attention required/i.test(document.title) ||
+        (body.length < 3000 && /człowiekiem|captcha|nie jesteś robotem|verify you are human|access denied/i.test(body))) state = 'check';
+    else if (/nie znaleźliśmy|nie znaleziono|brak wyników|znaleźliśmy 0 |(^|\D)0 (wyników|ogłoszeń|results)|no items found|brak ofert/i.test(body)) state = 'empty';
+  }
+  return JSON.stringify({ state: state, offers: offers });
+})();
