@@ -32,7 +32,7 @@ enum Site {
     VINTED("Vinted", 0xFF0A8A96, 5, 1) {
         @Override String url(Query q, int page, boolean newest) {
             StringBuilder s = new StringBuilder("https://www.vinted.pl/catalog?search_text=")
-                    .append(enc(q.text.isEmpty() ? q.category.vintedWord : q.text));
+                    .append(enc(q.text));
             for (int id : q.category.vinted) s.append("&catalog%5B%5D=").append(id);
             s.append(newest ? "&order=newest_first" : "&order=price_low_to_high").append("&currency=PLN");
             if (q.from >= 0) s.append("&price_from=").append(q.from);
@@ -42,7 +42,7 @@ enum Site {
         }
 
         @Override boolean supports(Query q) {
-            return !q.text.isEmpty() || q.category.vintedWord != null;
+            return !q.text.isEmpty() || q.category.vinted.length > 0;
         }
     };
 

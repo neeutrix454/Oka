@@ -12,8 +12,8 @@ Przy pierwszej instalacji Android zapyta o zgodę na instalowanie aplikacji z pr
 ## Kategorie
 
 Można szukać nazwy w wybranej kategorii albo przeglądać samą kategorię, najlepiej z ceną „Od zł”.
-Lista i adresy działów są w `Category.java`. Vinted ma inny podział, więc dla laptopów, komputerów, podzespołów
-i fotografii aplikacja szuka w całej elektronice.
+Komputery, Podzespoły oraz Gry i konsole mają podkategorie. Lista i adresy działów są w `Category.java`.
+Vinted nie ma działu Motoryzacja, więc tam trzeba wpisać nazwę. „Gry” na Allegro Lokalnie to gry na konsole.
 
 ## Co trafia na listę
 

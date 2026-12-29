@@ -304,21 +304,42 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
     }
 
     private void chooseCategory() {
-        Category[] all = Category.values();
-        String[] names = new String[all.length];
-        for (int i = 0; i < all.length; i++) names[i] = all[i].label;
+        List<Category> all = Category.under(null);
+        Category main = category.parent == null ? category : category.parent;
+        String[] names = new String[all.size()];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = all.get(i).label + (Category.under(all.get(i)).isEmpty() ? "" : "  ›");
+        }
         new AlertDialog.Builder(this).setTitle("Kategoria")
-                .setSingleChoiceItems(names, category.ordinal(), (d, i) -> {
+                .setSingleChoiceItems(names, all.indexOf(main), (d, i) -> {
                     d.dismiss();
-                    setCategory(all[i]);
-                    if (searched && (category != Category.ALL || !typed().isEmpty())) search();
+                    if (Category.under(all.get(i)).isEmpty()) pick(all.get(i)); else chooseSub(all.get(i));
                 }).setNegativeButton("Anuluj", null).show();
+    }
+
+    private void chooseSub(Category main) {
+        List<Category> all = Category.under(main);
+        all.add(0, main);
+        String[] names = new String[all.size()];
+        names[0] = "Wszystko";
+        for (int i = 1; i < names.length; i++) names[i] = all.get(i).label;
+        new AlertDialog.Builder(this).setTitle(main.label)
+                .setSingleChoiceItems(names, all.indexOf(category), (d, i) -> {
+                    d.dismiss();
+                    pick(all.get(i));
+                }).setNegativeButton("Wróć", (d, w) -> chooseCategory()).show();
+    }
+
+    private void pick(Category c) {
+        setCategory(c);
+        if (searched && (c != Category.ALL || !typed().isEmpty())) search();
     }
 
     private void setCategory(Category c) {
         category = c;
         prefs.edit().putString("category", c.name()).apply();
-        categoryButton.setText(c == Category.ALL ? "Kategoria: wszystkie" : "Kategoria: " + c.label);
+        categoryButton.setText(c == Category.ALL ? "Kategoria: wszystkie"
+                : "Kategoria: " + (c.parent == null ? "" : c.parent.label + " › ") + c.label);
     }
 
     private Query query() {

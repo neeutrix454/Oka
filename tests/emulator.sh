@@ -9,19 +9,7 @@ dump() { adb shell uiautomator dump /sdcard/u.xml > /dev/null; adb shell cat /sd
 adb exec-out screencap -p > ekran1.png
 echo "== start"; dump
 adb shell uiautomator dump /sdcard/u.xml > /dev/null
-xy=$(adb shell cat /sdcard/u.xml | grep -o '<node[^>]*class="android.widget.EditText"[^>]*>' | head -1 | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
-set -- $xy
-adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
-sleep 2
-adb shell input text "thinkpad%st480"
-adb shell input keyevent 66
-sleep 12
-adb exec-out screencap -p > ekran2.png
-echo "== 12 s po szukaniu"; dump
-sleep 45
-adb exec-out screencap -p > ekran3.png
-echo "== 60 s po szukaniu"; dump
-# Drugie szukanie: po polsku i z cena od 300 zl
+# Szukanie: po polsku i z cena od 300 zl
 adb shell am force-stop pl.tymon.okazje
 adb shell cmd locale set-app-locales pl.tymon.okazje --locales pl-PL
 adb shell am start -W -n pl.tymon.okazje/.MainActivity
@@ -34,6 +22,14 @@ x = open("u.xml", encoding="utf-8", errors="replace").read()
 a, b, c, d = map(int, re.search(r'text="Od zł"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x).groups())
 open("od.txt", "w").write(f"{(a + c) // 2} {(b + d) // 2}")
 P
+python3 - <<'P'
+import re
+x = open("u.xml", encoding="utf-8", errors="replace").read()
+a, b, c, d = map(int, re.search(r'text="Czego szukasz\?"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x).groups())
+open("co.txt", "w").write(f"{(a + c) // 2} {(b + d) // 2}")
+P
+adb shell input tap $(cat co.txt); sleep 1
+adb shell input text "thinkpad%st480"
 adb shell input tap $(cat od.txt)
 sleep 2
 adb shell input text 300
@@ -81,20 +77,22 @@ adb exec-out screencap -p > ekran9.png
 adb shell input keyevent BACK; sleep 1
 tap "Kategoria:"; sleep 2
 adb exec-out screencap -p > ekran10.png
+tap "Podzesp"; sleep 2
+adb exec-out screencap -p > ekran11.png
 adb shell input keyevent BACK
-for k in LAPTOPS PHOTO; do
+adb shell "run-as pl.tymon.okazje rm -f shared_prefs/alerty.xml"
+for k in LAPTOPS DESKTOPS PARTS RAM GPU CPU BOARDS DRIVES POWER CASES COOLING GAMES_ONLY CONSOLES PHOTO; do
   adb shell am force-stop pl.tymon.okazje
-  echo "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name=\"category\">$k</string><string name=\"from\">300</string><string name=\"to\">700</string></map>" > p.xml
+  echo "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name=\"category\">$k</string><string name=\"from\">100</string><string name=\"to\">700</string></map>" > p.xml
   adb push p.xml /data/local/tmp/p.xml > /dev/null; adb shell chmod 644 /data/local/tmp/p.xml
   adb shell "run-as pl.tymon.okazje cp /data/local/tmp/p.xml shared_prefs/okazje.xml"
   adb logcat -c
   adb shell am start -W -n pl.tymon.okazje/.MainActivity > /dev/null; sleep 5
-  tap "Szukaj"; sleep 50
+  tap "Szukaj"; sleep 22
   adb exec-out screencap -p > ekran_$k.png
   echo "== kategoria $k"; adb logcat -d -s Okazje:V | grep -E "strona|bez wynikow" | cut -c1-500
-  adb shell uiautomator dump /sdcard/u.xml > /dev/null; adb shell cat /sdcard/u.xml | grep -o 'text="[^"]\+"' | tail -28 || true
 done
-for n in 10 _LAPTOPS _PHOTO; do
+for n in 10 11 _GAMES_ONLY _CONSOLES _GPU; do
   convert ekran$n.png -resize 420x -quality 60 e.jpg && echo "JPG$n:$(base64 -w0 e.jpg)"
 done
 echo "== dziennik"; adb logcat -d -s Okazje:V | grep strona

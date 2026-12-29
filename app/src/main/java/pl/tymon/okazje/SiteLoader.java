@@ -208,7 +208,7 @@ final class SiteLoader {
             if (offer.url.startsWith("https://") && query.accepts(offer)) good.add(offer);
         }
         Log.d(TAG, site + " strona " + page + ": odczytane " + list.length() + ", nowe " + fresh + ", pasuje " + good.size()
-                + ", " + web.getUrl());
+                + ", " + web.getUrl() + (good.isEmpty() ? "" : " np. " + good.get(0).title + " | " + good.get(good.size() / 2).title));
         matched += good.size();
         if (!good.isEmpty()) listener.onOffers(good);
         // Strona 1 moze miec same licytacje, dlatego konczymy dopiero, gdy dalsza nie wnosi nic nowego.

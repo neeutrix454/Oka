@@ -80,7 +80,7 @@ public class QueryTest {
                 + "&search%5Bfilter_float_price%3Ato%5D=900&search%5Border%5D=filter_float_price%3Aasc", Site.OLX.url(q, 1, false));
         assertEquals("https://allegrolokalnie.pl/oferty/komputery/laptopy-491?sort=price-asc&zrodlo=lokalnie&price_from=300&price_to=900",
                 Site.LOKALNIE.url(q, 1, false));
-        assertEquals("https://www.vinted.pl/catalog?search_text=laptop&catalog%5B%5D=2994&order=price_low_to_high&currency=PLN&price_from=300&price_to=900",
+        assertEquals("https://www.vinted.pl/catalog?search_text=&catalog%5B%5D=3580&order=price_low_to_high&currency=PLN&price_from=300&price_to=900",
                 Site.VINTED.url(q, 1, false));
         assertEquals("Laptopy", q.name());
         assertTrue(q.accepts(offer("Dell Latitude", "", 50000)));
@@ -99,5 +99,18 @@ public class QueryTest {
         org.json.JSONObject o = new Alert(1, q("t480", -1, 600, ""), java.util.EnumSet.of(Site.OLX)).toJson();
         o.remove("category");
         assertEquals(Category.ALL, Alert.fromJson(o).query.category);
+    }
+
+    @Test public void podkategorie() {
+        assertEquals(java.util.Arrays.asList(Category.GAMES_ONLY, Category.CONSOLES), Category.under(Category.GAMES));
+        assertEquals(8, Category.under(Category.PARTS).size());
+        assertTrue(Category.under(null).contains(Category.PARTS));
+        assertFalse(Category.under(null).contains(Category.RAM));
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (Category c : Category.values()) assertTrue(c.name(), seen.add(c.olx));
+        Query q = new Query(Category.GPU, "rtx 3060", -1, 900, "", true, true, true);
+        assertTrue(Site.OLX.url(q, 1, false).startsWith("https://www.olx.pl/elektronika/komputery/podzespoly-i-czesci/karty-graficzne/q-rtx-3060/?"));
+        assertTrue(Site.LOKALNIE.url(q, 1, false).startsWith("https://allegrolokalnie.pl/oferty/podzespoly-komputerowe/karty-graficzne-260019/q/rtx%203060?"));
+        assertTrue(Site.VINTED.url(q, 1, false).contains("catalog%5B%5D=3602"));
     }
 }
