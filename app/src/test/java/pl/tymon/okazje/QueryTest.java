@@ -35,6 +35,21 @@ public class QueryTest {
         assertFalse(q("sony", -1, -1, "").accepts(offer("Sony za darmo", "", 0)));
     }
 
+    @Test public void playstation() {
+        for (String text : new String[]{"Playstation 4", "PS4", "ps 4"}) {
+            Query q = new Query(Category.CONSOLES, text, 50, 250, "", true, true, true);
+            assertEquals(text, 2, q.variants().size());
+            for (String t : new String[]{"PlayStation 4 Slim 500GB", "Sprzedam PS4", "Konsola Sony PS 4 + pad"}) assertTrue(text + ": " + t, q.accepts(offer(t, "", 20000)));
+            for (String t : new String[]{"PlayStation 5 Slim", "PlayStation 3 z 14 grami", "FIFA 19 PS4"}) assertFalse(text + ": " + t, q.accepts(offer(t, "", 20000)));
+        }
+        assertEquals(java.util.Arrays.asList("Playstation 4", "PS4"), q("Playstation 4", -1, -1, "").variants());
+        assertEquals(java.util.Arrays.asList("ps5 pro", "PlayStation 5 pro"), q("ps5 pro", -1, -1, "").variants());
+        assertEquals(1, q("thinkpad t480", -1, -1, "").variants().size());
+        assertTrue(q("playstation", -1, -1, "").accepts(offer("PS4 Pro", "", 100)));
+        // Kto szuka pada w dziale "Konsole", ten go dostanie.
+        assertTrue(new Query(Category.CONSOLES, "pad ps4", -1, -1, "", true, true, true).accepts(offer("Pad PS4", "", 100)));
+    }
+
     @Test public void adresy() {
         Query q = q("  thinkpad  T480 ", 300, 600, "");
         assertEquals("https://www.olx.pl/oferty/q-thinkpad-T480/?courier=1&page=2&search%5Bfilter_float_price%3Afrom%5D=300"
@@ -122,7 +137,7 @@ public class QueryTest {
         q = new Query(Category.CONSOLES, "", -1, -1, "", true, true, true);
         assertTrue(Site.LOKALNIE.url(q, 1, false).contains("konsole-i-automaty-122233/q/konsola?"));
         q = new Query(Category.CONSOLES, "ps5", -1, -1, "", true, true, true);
-        assertTrue(Site.LOKALNIE.url(q, 1, false).contains("konsole-i-automaty-122233/q/ps5%20konsola?"));
+        assertTrue(Site.LOKALNIE.url(q, 1, false).contains("konsole-i-automaty-122233/q/ps5?"));
         assertTrue(q.accepts(new Offer(Site.LOKALNIE, "1", "https://x", "Konsola PS5", "Konsola PS5", "", "", "", 90000, 0)));
         assertFalse(q.accepts(new Offer(Site.LOKALNIE, "2", "https://x", "NBA 2K27 PS5", "NBA 2K27 PS5", "", "", "", 9000, 0)));
         assertTrue(q.accepts(new Offer(Site.VINTED, "3", "https://x", "PS5 Slim", "PS5 Slim", "", "", "", 90000, 0)));

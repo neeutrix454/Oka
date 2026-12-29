@@ -16,6 +16,12 @@ Każda kategoria główna ma podkategorie. Lista i adresy działów są w `Categ
 W części podkategorii (oraz w Motoryzacji) numer działu Vinted jest nieznany i tam trzeba wpisać nazwę.
 „Gry” na Allegro Lokalnie to gry na konsole, a ubranka dziewczęce i chłopięce są tam w jednym dziale.
 
+## Konsole i zakres cen
+
+W kategorii „Konsole” aplikacja odrzuca po tytule gry i akcesoria (`Consoles.java`). Sama nazwa konsoli wpisana bez kategorii
+też szuka tylko konsol. „PlayStation 4” i „PS4” znaczą to samo i aplikacja szuka obu nazw.
+Z podaną ceną „Do zł” czyta cały zakres cen, a bez niej najtańsze oferty i kolejne po przewinięciu na dół (`Pages.java`).
+
 ## Co trafia na listę
 
 - **OLX:** oferty z zakupem z przesyłką. Filtr „OLX: kup z przesyłką” można wyłączyć.

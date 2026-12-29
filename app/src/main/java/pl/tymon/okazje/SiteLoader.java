@@ -57,7 +57,9 @@ final class SiteLoader {
     private WebView web;
     private Query query;
     private String section = "";
-    private int page, lastPage, target, run, lastCount, checks;
+    private final List<Pages> streams = new ArrayList<>();
+    private Pages now;
+    private int left, perStream, target, run, lastCount, checks;
     private long deadline;
     private boolean shown, newest;
 
@@ -69,7 +71,8 @@ final class SiteLoader {
     }
 
     void start(Query q) {
-        begin(q, false, ENOUGH, site.pages);
+        // Z podana cena "do" czytamy caly zakres, bez niej tylko najtansze.
+        if (q.to >= 0) begin(q, false, Integer.MAX_VALUE, site.full); else begin(q, false, ENOUGH, site.pages);
     }
 
     /** Najnowsze oferty dla alertu; full = pierwszy raz, spisujemy wszystkie zastane. */
@@ -84,20 +87,39 @@ final class SiteLoader {
         matched = 0;
         end = false;
         target = enough;
-        lastPage = pages;
-        load(1);
+        perStream = pages;
+        streams.clear();
+        for (String name : q.variants()) streams.add(new Pages(name, q.from));
+        left = pages * (newestFirst ? streams.size() : 1);
+        load();
     }
 
     /** Kolejne, drozsze oferty. */
     void more() {
         if (end || state != State.DONE) return;
-        target = matched + ENOUGH;
-        lastPage = page + site.pages;
-        load(page + 1);
+        if (query.to < 0) target = matched + ENOUGH;
+        left = query.to < 0 ? site.pages : site.full;
+        load();
     }
 
     void retry() {
-        if (query != null) load(Math.max(1, page));
+        if (query == null || end) return;
+        left = Math.max(1, left);
+        load();
+    }
+
+    /** Do tej ceny (w zlotowkach) widzielismy juz wszystko. */
+    int reached() {
+        int low = Integer.MAX_VALUE;
+        for (Pages p : streams) if (!p.end) low = Math.min(low, p.reached);
+        return low;
+    }
+
+    /** Kolejna strona: z tego zapytania, ktore doszlo do najnizszej ceny. */
+    private Pages next() {
+        Pages best = null;
+        for (Pages p : streams) if (!p.end && (best == null || !newest && p.reached < best.reached)) best = p;
+        return best;
     }
 
     void stop() {
@@ -127,13 +149,18 @@ final class SiteLoader {
         }
     }
 
-    private void load(int number) {
-        page = number;
+    private void load() {
+        now = next();
+        if (now == null) {
+            end = true;
+            set(State.DONE);
+            return;
+        }
         lastCount = -1;
         checks = 0;
         deadline = System.currentTimeMillis() + TIMEOUT_MS;
         final int mine = ++run;
-        final String url = site.url(query, number, newest);
+        final String url = site.url(query.part(now.text, now.from), now.page, newest);
         set(State.LOADING);
         if (web == null) web = createWeb();
         // Znacznik na starej stronie: dopoki go widac, nowa jeszcze sie nie otworzyla.
@@ -152,7 +179,7 @@ final class SiteLoader {
 
     private void read(int mine, String value) {
         String found = "wait";
-        JSONArray list = new JSONArray();
+        JSONArray list = new JSONArray(), other = new JSONArray();
         try {
             Object text = new JSONTokener(value).nextValue(); // wynik skryptu jest tekstem z JSON-em w srodku
             if (text instanceof String) {
@@ -160,6 +187,7 @@ final class SiteLoader {
                 found = o.getString("state");
                 list = o.getJSONArray("offers");
                 section = o.optString("dzial");
+                if (o.has("inne")) other = o.getJSONArray("inne");
             }
         } catch (JSONException e) {
             found = "wait";
@@ -168,14 +196,13 @@ final class SiteLoader {
         if (found.equals("ok")) {
             // Czekamy, az lista przestanie rosnac.
             if (list.length() == lastCount) {
-                accept(list);
+                accept(list, other);
                 return;
             }
             lastCount = list.length();
         } else if (found.equals("empty")) {
             if (lastCount == -2) {
-                end = true;
-                set(State.DONE);
+                accept(new JSONArray(), new JSONArray());
                 return;
             }
             lastCount = -2;
@@ -197,29 +224,43 @@ final class SiteLoader {
         else main.postDelayed(() -> poll(mine), POLL_MS);
     }
 
-    private void accept(JSONArray list) {
+    private void accept(JSONArray list, JSONArray other) {
         List<Offer> good = new ArrayList<>();
+        List<String> all = new ArrayList<>();
+        List<Long> prices = new ArrayList<>();
+        StringBuilder titles = new StringBuilder();
+        boolean details = Log.isLoggable(TAG, Log.VERBOSE);
+        for (int i = 0; i < other.length(); i++) all.add(other.optString(i));
         int fresh = 0;
         for (int i = 0; i < list.length(); i++) {
             JSONObject o = list.optJSONObject(i);
-            if (o == null || !ids.add(o.optString("id"))) continue;
+            if (o == null) continue;
+            all.add(o.optString("id"));
+            if (grosze(o, "price") > 0) prices.add(grosze(o, "price"));
+            if (!ids.add(o.optString("id"))) continue;
             fresh++;
             Offer offer = new Offer(site, o.optString("id"), o.optString("url"), o.optString("title"),
                     o.optString("match"), o.optString("place"), o.optString("cond"), o.optString("img"),
                     grosze(o, "price"), grosze(o, "total"));
-            if (offer.url.startsWith("https://") && query.accepts(offer)) good.add(offer);
+            boolean ok = offer.url.startsWith("https://") && query.accepts(offer);
+            if (ok) good.add(offer);
+            if (details) titles.append(ok ? " | +" : " | -").append(offer.price / 100).append(' ').append(offer.title);
         }
-        Log.d(TAG, site + " strona " + page + ": odczytane " + list.length() + ", nowe " + fresh + ", pasuje " + good.size()
+        Log.d(TAG, site + " strona " + now.page + ": odczytane " + list.length() + ", nowe " + fresh + ", pasuje " + good.size()
                 + ", " + web.getUrl() + " [" + section + "]" + (good.isEmpty() ? "" : " np. " + good.get(0).title + " | " + good.get(good.size() / 2).title));
         matched += good.size();
         if (!good.isEmpty()) listener.onOffers(good);
-        // Strona 1 moze miec same licytacje, dlatego konczymy dopiero, gdy dalsza nie wnosi nic nowego.
-        if (fresh == 0 && page > 1) end = true;
-        if (!end && matched < target && page < lastPage) {
+        if (details) for (int i = 0; i < titles.length(); i += 3000) {
+            Log.v(TAG, site + " tytuly:" + titles.substring(i, Math.min(titles.length(), i + 3000)));
+        }
+        if (newest) now.turnNewest(all, perStream); else now.turn(all, prices, site.cap);
+        end = next() == null;
+        left--;
+        if (!end && matched < target && left > 0) {
             final int mine = ++run;
             set(State.LOADING);
             main.postDelayed(() -> {
-                if (mine == run) load(page + 1);
+                if (mine == run) load();
             }, PAUSE_MS);
         } else {
             set(State.DONE);

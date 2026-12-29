@@ -12,6 +12,8 @@ import java.util.Set;
 /** Zapisane wyszukiwanie: gdy pojawi sie nowa oferta do podanej ceny, przychodzi powiadomienie. */
 final class Alert {
     private static final int MAX_SEEN = 1500;
+    /** 2: szukamy tez pod druga nazwa (PS4 = PlayStation 4) i odrzucamy gry w dziale "Konsole". */
+    private static final int VERSION = 2;
 
     final int id;
     final Query query;
@@ -49,7 +51,7 @@ final class Alert {
         return new JSONObject().put("id", id).put("category", query.category.name()).put("text", query.text).put("from", query.from).put("to", query.to)
                 .put("skip", query.skipText).put("allWords", query.allWords).put("hideBroken", query.hideBroken)
                 .put("shipping", query.shippingOnly).put("sites", names(sites)).put("ready", names(ready))
-                .put("seen", new JSONArray(seen)).put("checked", checked).put("problem", problem);
+                .put("seen", new JSONArray(seen)).put("checked", checked).put("problem", problem).put("v", VERSION);
     }
 
     static Alert fromJson(JSONObject o) throws JSONException {
@@ -59,6 +61,8 @@ final class Alert {
         a.ready.addAll(sites(o.getJSONArray("ready")));
         JSONArray s = o.getJSONArray("seen");
         for (int i = 0; i < s.length(); i++) a.seen.add(s.getString(i));
+        // Po zmianie sposobu szukania najpierw po cichu spisujemy zastane oferty, zeby nie zglosic starych jako nowe.
+        if (o.optInt("v", 1) < VERSION && a.query.variants().size() > 1) a.ready.clear();
         a.checked = o.optLong("checked");
         a.problem = o.optString("problem");
         return a;

@@ -60,14 +60,11 @@ jobs:
           name: ekrany
           path: ekran*.png
 
-  kategorie:
+  # Test wszystkich kategorii (tests/kategorie.sh NAZWA ...) uruchamia sie recznie, tu tylko caly zakres cen.
+  zakres:
     needs: build
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        lista:
-          - WATCHES TV AUDIO HEADPHONES PHONE_PARTS TABLETS CONSOLES GAME_PADS
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -84,4 +81,4 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          script: bash tests/kategorie.sh ${{ matrix.lista }}
+          script: bash tests/zakres.sh

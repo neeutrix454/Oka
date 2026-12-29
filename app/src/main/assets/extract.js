@@ -5,7 +5,7 @@
   'use strict';
   if (window.__okazjeStara) return JSON.stringify({ state: 'wait', offers: [] });
 
-  var host = location.hostname, offers = [], seen = {}, cards = 0, typed = 0, early = false;
+  var host = location.hostname, offers = [], skipped = [], seen = {}, cards = 0, typed = 0, early = false;
 
   function raw(el) {
     if (!el) return '';
@@ -79,9 +79,9 @@
 
     function push(id, url, name, price, total, place, cond, img) {
       var ad = state[id] || {}, reg = (ad.price || {}).regularPrice || {};
-      if (ad.isActive === false) return;
+      if (ad.isActive === false) { skipped.push(id); return; }
       if (price == null && reg.value > 0 && (reg.currencyCode || 'PLN') === 'PLN') price = reg.value;
-      if (price == null || !name) return; // "Za darmo", "Zamienie"
+      if (price == null || !name) { skipped.push(id); return; } // "Za darmo", "Zamienie"
       if (total) fees++;
       add({ id: id, url: url, title: name, match: name + ' ' + slug(url), price: price, total: total,
         place: place || (ad.location || {}).cityName || '', cond: cond,
@@ -136,7 +136,7 @@
       var label = a.getAttribute('title') || a.getAttribute('aria-label') || (img && img.alt) || text(a);
       label = label.replace(/^[\s,]+/, '').replace(/(,\s*[\d\s.,]+(?:zł|PLN))+[^,]*$/i, '');
       var body = raw(card), all = amounts(body);
-      if (/^\s*(sprzedan[eya]|sold|zarezerwowan[eya]|reserved)\s*$/im.test(body)) return;
+      if (/^\s*(sprzedan[eya]|sold|zarezerwowan[eya]|reserved)\s*$/im.test(body)) { skipped.push(m[1]); return; }
       var p = card.querySelector('[data-testid$="--price-text"]');
       var price = p && amounts(raw(p)).length ? amounts(raw(p))[0] : all[Math.max(0, all.length - 2)];
       var total = all[all.length - 1];
@@ -172,7 +172,7 @@
       var t = card.querySelector('.mlc-itembox__offer-type'), body = raw(card);
       var kind = t ? t.className + ' ' + text(t) : (/^\s*(Kup teraz|Licytacja|Ogłoszenie)\s*$/im.exec(body) || [''])[0];
       if (kind.trim()) typed++;
-      if (!/buy_now|kup teraz/i.test(kind)) return; // licytacje i zwykle ogloszenia odpadaja
+      if (!/buy_now|kup teraz/i.test(kind)) { skipped.push(id); return; } // licytacje i zwykle ogloszenia odpadaja
       var box = card.querySelectorAll('.ml-offer-price'), price = null;
       if (box.length) {
         var last = box[box.length - 1];
@@ -208,5 +208,5 @@
   // Nazwa otwartego dzialu, tylko do dziennika: czy adres kategorii prowadzi tam, gdzie powinien.
   var h1 = document.querySelector('h1'), box = document.querySelector('input[name="search_text"], input[type="search"], input[id*="search"]');
   var dzial = [h1 ? text(h1) : '', box ? box.placeholder : '', document.title].join(' / ').slice(0, 160);
-  return JSON.stringify({ state: state, offers: offers, dzial: dzial, tekst: cards ? '' : body.replace(/\s+/g, ' ').slice(0, 400) });
+  return JSON.stringify({ state: state, offers: offers, inne: skipped, dzial: dzial, tekst: cards ? '' : body.replace(/\s+/g, ' ').slice(0, 400) });
 })();

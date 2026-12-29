@@ -30,6 +30,7 @@ import android.view.ViewOutlineProvider;
 import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.AbsListView;
 import android.widget.ArrayAdapter;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
@@ -69,6 +70,9 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
     private TextView status, more, checkText, alertsButton;
     private final Map<String, TextView> optionChips = new HashMap<>();
     private String note;
+    /** Nazwa, przy ktorej ktos sam wybral kategorie, wiec jej nie zmieniamy. */
+    private String asked = "";
+    private boolean consoles;
     private TextView categoryButton;
     private Category category = Category.ALL;
     private Query current;
@@ -113,6 +117,15 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         list.setOnItemClickListener((p, v, position, id) -> {
             Object o = p.getItemAtPosition(position);
             if (o instanceof Offer) open(((Offer) o).url);
+        });
+        // Przewiniecie na sam dol dziala jak przycisk "Pokaz drozsze".
+        list.setOnScrollListener(new AbsListView.OnScrollListener() {
+            @Override public void onScrollStateChanged(AbsListView v, int state) {
+                if (state == SCROLL_STATE_IDLE && v.getLastVisiblePosition() == v.getCount() - 1
+                        && more.getVisibility() == View.VISIBLE) loadMore();
+            }
+
+            @Override public void onScroll(AbsListView v, int first, int visible, int total) { }
         });
         screen = column();
         screen.setBackgroundColor(getColor(R.color.bg));
@@ -240,9 +253,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         FrameLayout box = new FrameLayout(this);
         box.setPadding(dp(16), dp(12), dp(16), dp(24));
         more = button("Pokaż droższe", false);
-        more.setOnClickListener(v -> {
-            for (SiteLoader l : loaders.values()) if (enabled(l.site)) l.more();
-        });
+        more.setOnClickListener(v -> loadMore());
         box.addView(more, new FrameLayout.LayoutParams(-1, dp(52)));
         return box;
     }
@@ -281,6 +292,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
             status.setText("Włącz co najmniej jeden serwis.");
             return;
         }
+        aim(what);
         InputMethodManager ime = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
         ime.hideSoftInputFromWindow(text.getWindowToken(), 0);
         text.clearFocus();
@@ -295,6 +307,12 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         current = query();
         for (SiteLoader l : loaders.values()) if (enabled(l.site) && l.site.supports(current)) l.start(current); else l.stop();
         refresh();
+    }
+
+    /** Sama nazwa konsoli, np. "Playstation 4", w ogolnej kategorii: szukamy konsol, a nie gier. */
+    private void aim(String what) {
+        consoles = (category == Category.ALL || category == Category.GAMES) && !what.equalsIgnoreCase(asked) && Consoles.isName(what);
+        if (consoles) setCategory(Category.CONSOLES);
     }
 
     /** Wpisana nazwa; pusta, gdy nie ma w niej zadnej litery ani cyfry. */
@@ -331,6 +349,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
     }
 
     private void pick(Category c) {
+        asked = typed();
         setCategory(c);
         if (searched && (c != Category.ALL || !typed().isEmpty())) search();
     }
@@ -386,6 +405,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
 
     private void refresh() {
         boolean loading = false, canMore = false;
+        int reached = Integer.MAX_VALUE;
         String problem = null;
         for (SiteLoader l : loaders.values()) {
             boolean on = enabled(l.site);
@@ -407,6 +427,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
                     break;
                 default: break;
             }
+            if (on && searched && !l.end && l.site.supports(current)) reached = Math.min(reached, l.reached());
             if (on && searched && !l.site.supports(current)) name += " – wpisz nazwę";
             TextView c = siteChips.get(l.site);
             c.setText(name);
@@ -417,15 +438,30 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
             status.setTextColor(getColor(R.color.text));
             status.setText(note);
         } else if (problem != null) status.setText(problem);
-        else if (loading) status.setText(offers.isEmpty() ? "Szukam najniższych cen…" : "Znalezione: " + offers.size() + ". Szukam dalej…");
+        else if (loading) status.setText((offers.isEmpty() ? "Szukam najniższych cen…" : "Znalezione: " + offers.size() + ". Szukam dalej…")
+                + range(reached) + hint());
         else if (!searched) status.setText("Tylko oferty „kup teraz”, od najniższej ceny.");
         else if (offers.isEmpty()) status.setText("Brak pasujących ofert. Zmień cenę, skróć nazwę albo wyłącz „Wszystkie słowa w tytule”.");
         else status.setText("Ofert: " + offers.size() + ", od najtańszej. Ceny bez dostawy."
-                + (number(from) < 0 ? " Widzisz same części? Wpisz cenę „Od zł”." : ""));
+                + (canMore ? range(reached) + " Droższe pokaże przycisk na dole." : "")
+                + (current.from < 0 ? " Widzisz same części? Wpisz cenę „Od zł”." : "") + hint());
         int count = Alerts.all(this).size();
         alertsButton.setText("Alerty (" + count + ")");
         alertsButton.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
         more.setVisibility(searched && !loading && canMore ? View.VISIBLE : View.GONE);
+    }
+
+    private String range(int reached) {
+        if (current == null || current.to < 0 || reached <= 0 || reached >= current.to) return "";
+        return " Sprawdzone do " + reached + " z " + current.to + " zł.";
+    }
+
+    private String hint() {
+        return consoles ? " Szukam samych konsol; gry są w kategorii „Gry”." : "";
+    }
+
+    private void loadMore() {
+        for (SiteLoader l : loaders.values()) if (enabled(l.site)) l.more();
     }
 
     // ---------- alerty ----------
@@ -437,6 +473,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
             refresh();
             return;
         }
+        aim(what);
         if (Alerts.all(this).size() >= Alerts.MAX) {
             note = "Możesz mieć najwyżej " + Alerts.MAX + " alertów. Usuń któryś, żeby dodać nowy.";
             refresh();
@@ -530,6 +567,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
     private void apply(Alert a) {
         text.setText(a.query.text);
         setCategory(a.query.category);
+        asked = a.query.text;
         from.setText(a.query.from >= 0 ? String.valueOf(a.query.from) : "");
         to.setText(String.valueOf(a.query.to));
         skip.setText(a.query.skipText);

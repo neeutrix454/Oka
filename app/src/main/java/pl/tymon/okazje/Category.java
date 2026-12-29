@@ -155,11 +155,6 @@ enum Category {
         return parent.vinted;
     }
 
-    /** Na Allegro Lokalnie konsole i gry leza w jednym dziale, wiec w "Konsole" zostaja tylko oferty z tym slowem w nazwie. */
-    String mustHave(Site site) {
-        return this == CONSOLES && site == Site.LOKALNIE ? "konsol" : "";
-    }
-
     /** Podkategorie; dla parent == null glowne kategorie. */
     static List<Category> under(Category parent) {
         List<Category> out = new ArrayList<>();
