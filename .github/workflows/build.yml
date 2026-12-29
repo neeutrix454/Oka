@@ -36,7 +36,7 @@ jobs:
   emulator:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -59,3 +59,32 @@ jobs:
         with:
           name: ekrany
           path: ekran*.png
+
+  kategorie:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        lista:
+          - TV PROJECTORS WATCHES MONITORS CONSOLES SLR PHOTO_PARTS WOMEN_SHOES JEWELRY GIRLS KIDS_SHOES BABY_CARE GARDEN HEATING CAR_EXTRAS BIKES CAMPING WATER MUSIC ANTIQUES MODELS
+          - AUDIO SMALL_AGD PHONES TABLETS GAME_PADS MIRRORLESS WOMEN_CLOTHES MEN_SHOES CLOCKS BOYS STROLLERS FURNITURE LIGHTING CAR_PARTS CAR_AUDIO SCOOTERS FISHING BOARD_GAMES MOVIES COINS CRAFTS
+          - HEADPHONES BIG_AGD PHONE_PARTS PRINTERS CAMERAS LENSES MEN_CLOTHES BAGS TOYS BABY_CLOTHES CAR_SEATS TOOLS INTERIOR TIRES MOTO_PARTS FITNESS WINTER BOOKS GUITARS STAMPS
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Okazje
+      - name: Dostep do KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: which convert || sudo apt-get install -y -q imagemagick
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: bash tests/kategorie.sh ${{ matrix.lista }}
