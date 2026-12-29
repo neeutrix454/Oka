@@ -21,13 +21,17 @@ echo "== 12 s po szukaniu"; dump
 sleep 45
 adb exec-out screencap -p > ekran3.png
 echo "== 60 s po szukaniu"; dump
-# Drugie szukanie: z cena od 300 zl
+# Drugie szukanie: po polsku i z cena od 300 zl
+adb shell am force-stop pl.tymon.okazje
+adb shell cmd locale set-app-locales pl.tymon.okazje --locales pl-PL
+adb shell am start -W -n pl.tymon.okazje/.MainActivity
+sleep 6
+adb shell uiautomator dump /sdcard/u.xml > /dev/null
+adb shell cat /sdcard/u.xml > u.xml
 python3 - <<'P'
-import re, subprocess
-x = subprocess.run(["adb", "shell", "cat", "/sdcard/u.xml"], capture_output=True).stdout.decode("utf-8", "replace")
-print("bez tytulu:", [n[:400] for n in re.findall(r"<node[^>]*TextView[^>]*>", x) if 'text=""' in n][:6])
-f = [m for m in re.findall(r'<node[^>]*EditText[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)]
-a, b, c, d = map(int, f[1])
+import re
+x = open("u.xml", encoding="utf-8", errors="replace").read()
+a, b, c, d = map(int, re.search(r'text="Od zł"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x).groups())
 open("od.txt", "w").write(f"{(a + c) // 2} {(b + d) // 2}")
 P
 adb shell input tap $(cat od.txt)
@@ -37,6 +41,8 @@ adb shell input keyevent 66
 sleep 45
 adb exec-out screencap -p > ekran4.png
 echo "== od 300 zl"; dump
+adb shell rm -f /sdcard/u.xml
+echo "== opisy Vinted"; adb logcat -d -s Okazje:D | cut -c1-400 | grep VINTED | head -60
 for n in 2 4; do
   convert ekran$n.png -resize 420x -quality 60 e.jpg && echo "JPG$n:$(base64 -w0 e.jpg)"
 done
