@@ -385,7 +385,9 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
 
     private void tapSite(Site s) {
         SiteLoader l = loaders.get(s);
-        if (enabled(s) && l.state == SiteLoader.State.CHECK) {
+        if (enabled(s) && l.state == SiteLoader.State.CHECK && !l.asks && l.failed < 2) {
+            l.retry();
+        } else if (enabled(s) && l.state == SiteLoader.State.CHECK) {
             openCheck(l);
         } else if (enabled(s) && (l.state == SiteLoader.State.ERROR || l.state == SiteLoader.State.CHANGED)) {
             l.retry();
@@ -414,8 +416,16 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
                 case LOADING: loading = true; name += " …"; break;
                 case DONE: name += " " + l.matched; canMore |= !l.end; break;
                 case CHECK:
-                    name += " – otwórz";
-                    problem = l.site.label + " chce potwierdzenia lub nie wczytał wyników. Dotknij jego nazwy powyżej, żeby otworzyć stronę.";
+                    if (l.asks) {
+                        name += " – potwierdź";
+                        problem = l.site.label + " prosi o potwierdzenie, że jesteś człowiekiem. Dotknij jego nazwy powyżej i zrób to na stronie, a szukanie ruszy dalej.";
+                    } else if (l.failed < 2) {
+                        name += " – ponów";
+                        problem = l.site.label + ": strona się nie wczytała. Dotknij jego nazwy powyżej, żeby spróbować jeszcze raz.";
+                    } else {
+                        name += " – otwórz";
+                        problem = l.site.label + ": strona znów się nie wczytała. Dotknij jego nazwy powyżej, żeby zobaczyć, co na niej jest.";
+                    }
                     break;
                 case CHANGED:
                     name += " – ponów";
@@ -438,7 +448,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         if (note != null && !loading) {
             status.setTextColor(getColor(R.color.text));
             status.setText(note);
-        } else if (problem != null) status.setText(problem);
+        } else if (problem != null) status.setText(problem + (offers.isEmpty() ? "" : " Z pozostałych serwisów: " + offers.size() + (loading ? ", szukam dalej…" : ".")));
         else if (loading) status.setText((offers.isEmpty() ? "Szukam najniższych cen…" : "Znalezione: " + offers.size() + ". Szukam dalej…")
                 + range(reached) + hint());
         else if (!searched) status.setText("Tylko oferty „kup teraz”, od najniższej ceny.");

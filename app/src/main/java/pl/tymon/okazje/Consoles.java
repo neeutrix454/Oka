@@ -18,7 +18,7 @@ final class Consoles {
             + "|super|entertainment|system|slim|pro|fat|phat|sony|microsoft|portable|digital");
     /** Slowa, ktorych nikt nie dopisuje do nazwy gry. */
     private static final Pattern SURE = Pattern.compile("slim|pro|fat|phat|lite|oled|\\d+(gb|tb)|gb|tb|cuh\\w*|cfi\\w*|cech\\w*|scph\\w*"
-            + "|goldhen|hen|jailbreak\\w*|cfw|rgh|jtag|przerobion\\w*|okablowan\\w*|firmware|soft\\w*");
+            + "|cfw|rgh|jtag|przerobion\\w*|okablowan\\w*");
     private static final Pattern ITEM = Pattern.compile("gra|gry|gre|gier|game|games|jeu|jeux|spiel|spiele|juego|juegos|gioco|giochi|hra|hry"
             + "|pad|pady|pada|padow|kontroler\\w*|controller\\w*|manette\\w*|dualshock\\w*|dualsense\\w*|joycon\\w*|joy|joystick\\w*|dzojstik\\w*"
             + "|kierownic\\w*|zasilacz\\w*|ladowark\\w*|stacja|stacj\\w+|kabel|kable|przewod\\w*|obudow\\w*|pokrow\\w*|etui|case|futeral\\w*"
@@ -26,7 +26,7 @@ final class Consoles {
             + "|kamer\\w*|sluchawk\\w*|headset\\w*|pudelk\\w*|pudlo|karton\\w*|opakowani\\w*|stojak\\w*|podstawk\\w*|uchwyt\\w*|instrukcj\\w*"
             + "|pilot\\w*|adapter\\w*|przejsciowk\\w*|karta|karty|kart|pamiec|memory|folia|szklo|szkielko|nakladk\\w*|grip\\w*|galk\\w*"
             + "|przycisk\\w*|tasm\\w*|modul\\w*|czesc|czesci|figurk\\w*|koszulk\\w*|kubek|plakat\\w*|ksiazk\\w*|czasopism\\w*|move|vr|gogle"
-            + "|mikrofon\\w*|klawiatur\\w*|myszk\\w*|mata|gitara|kinect|amiibo|cartridge\\w*|kartridz\\w*|kontrolk\\w*|antena|sensor\\w*|listwa"
+            + "|mikrofon\\w*|klawiatur\\w*|myszk\\w*|mata|gitara|kinect|amiibo|cartridge\\w*|kartridz\\w*|kontrolk\\w*|anten\\w*|nogic\\w*|postolj\\w*|vetrak\\w*|sticker\\w*|decal\\w*|wrap|aerial\\w*|flex|ribbon|sensor\\w*|listwa"
             // Vinted pokazuje tez oferty z zagranicy.
             + "|napajalnik\\w*|power|supply|sursa|shell|faceplate\\w*|cover\\w*|dangtel\\w*|djelovi|parts|piese|charger|charging|fan|fans"
             + "|ventil\\w*|jatek\\w*|zaidim\\w*|controler\\w*|kontroll\\w*|control|gog|box|kartong\\w*|stand|stojan\\w*|remote|headphone\\w*"
@@ -175,7 +175,7 @@ final class Consoles {
     private static List<String> words(String s) {
         String n = Query.norm(s).replaceAll("\\bx[\\s-]box", "xbox").replaceAll("game\\s?boy", "gameboy").replaceAll("game\\s?cube", "gamecube")
                 .replaceAll("game\\s?pass", "gamepass").replaceAll("mega\\s?drive", "megadrive").replaceAll("ps\\s?vita", "psvita")
-                .replaceAll("joy[\\s-]?con", "joycon").replaceAll("steam\\s?deck", "steamdeck")
+                .replaceAll("joy[\\s-]?con", "joycon").replaceAll("steam\\s?deck", "steamdeck").replaceAll("\\bwi[\\s-]fi\\b", "wifi")
                 .replaceAll("(ps|playstation)[\\s-]?(plus|store|network)", "psn").replaceAll("(ps[1-5])(?=\\p{L})", "$1 ");
         List<String> out = new ArrayList<>();
         Matcher m = Pattern.compile("[\\p{L}\\p{N}]+|\\+").matcher(n);

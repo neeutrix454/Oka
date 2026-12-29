@@ -22,7 +22,7 @@ public class ConsolesTest {
                 "PS4 Slim zasilacz", "Gra na konsolę PS4", "Etui do konsoli PS4", "Kabel HDMI konsola PS4", "Zestaw gier PS4", "Stacja ładująca do padów PS4",
                 "doladowanie do playstation 200 zl, sprzedam za 100", "The Last of Us Part II PS4", "Wiedźmin 3 Dziki Gon PlayStation 4", "Gry PS4",
                 "Minecraft Xbox One", "PlayStation Plus 12 miesięcy", "Kinect Xbox 360", "PS4 gry", "Mario Kart 8 Nintendo Switch", "PS4/PS5 Gran Turismo 7",
-                "NIOH 2 KONSOLA PS4 PS5", "Hitman 2 ps4 konsola", "Ps 4 Phat shell only", "Playstation 4 slim napajalnik", "Ps4 fat power supply",
+                "NIOH 2 KONSOLA PS4 PS5", "2 Ps4 Phat WI FI antenas", "PS4 pro sticker", "PS4 Jailbreak GoldHen firmware 9.00-11.00", "Hitman 2 ps4 konsola", "Ps 4 Phat shell only", "Playstation 4 slim napajalnik", "Ps4 fat power supply",
                 "Sony PS4 Fat dangtelis Resident Evil Revelations faceplate", "PS4 Slim i Fat Djelovi plastike i limovi", "Ps 4 pro gőg",
                 "PS4 FAT / Slim / Pro, PS3 FAT, SLIM, SUPER SLIM – Czyszcenie + Pasta", "Consola pentru PS4", "Gra KILZONE konsola PlayStation 4",
                 "Zestaw Płynny Metal Thermal Grizzly PS5 / Pasta Termoprzewodząca PS4 Poznań Konsola Sony PlayStation 5",

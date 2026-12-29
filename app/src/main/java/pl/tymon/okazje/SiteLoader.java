@@ -64,6 +64,10 @@ final class SiteLoader {
     private int left, perStream, target, run, lastCount, checks;
     private long deadline;
     private boolean shown, newest, again;
+    /** Serwis prosi o potwierdzenie, ze jestes czlowiekiem; inaczej strona sie po prostu nie wczytala. */
+    boolean asks;
+    /** Ile razy z rzedu strona sie nie wczytala. */
+    int failed;
 
     SiteLoader(Site site, ViewGroup holder, String script, Listener listener) {
         this.site = site;
@@ -92,6 +96,7 @@ final class SiteLoader {
         target = enough;
         perStream = pages;
         streams.clear();
+        failed = 0;
         for (String name : q.variants(site)) streams.add(new Pages(name, q.from, q.to));
         broken = 0;
         left = pages * (newestFirst ? streams.size() : 1);
@@ -216,6 +221,8 @@ final class SiteLoader {
                 return;
             }
         } else if (found.equals("check") && state != State.CHECK && ++checks >= 4) {
+            asks = true;
+            Log.w(TAG, site + " prosi o potwierdzenie: " + value.substring(0, Math.min(600, value.length())));
             set(State.CHECK);
             if (!shown) return;
             deadline = Long.MAX_VALUE;
@@ -228,6 +235,8 @@ final class SiteLoader {
             }
             if (found.equals("wait") && tryAgain("brak strony")) return;
             Log.w(TAG, site + " bez wynikow: " + value.substring(0, Math.min(600, value.length())));
+            asks = false;
+            failed++;
             set(State.CHECK);
         }
         else main.postDelayed(() -> poll(mine), POLL_MS);
@@ -247,6 +256,7 @@ final class SiteLoader {
 
     private void accept(JSONArray list, JSONArray other) {
         again = false;
+        failed = 0;
         List<Offer> good = new ArrayList<>();
         List<String> all = new ArrayList<>();
         List<Long> prices = new ArrayList<>();

@@ -195,7 +195,9 @@
   var state = 'wait', body = raw(document.body);
   if (cards) state = early ? 'wait' : typed ? 'ok' : 'changed';
   else if (document.readyState === 'complete') {
-    var frame = document.querySelector('iframe[src*="captcha"], iframe[src*="challenge"], #challenge-form, #cf-challenge-running');
+    // Tylko widoczne okno weryfikacji; ukryta ramka na zwyklej stronie nic nie znaczy.
+    var frame = [].some.call(document.querySelectorAll('iframe[src*="captcha"], iframe[src*="challenge"], #challenge-form, #cf-challenge-running'),
+      function (x) { return x.getBoundingClientRect().height > 40; });
     if (frame || /just a moment|captcha|access denied|attention required/i.test(document.title) ||
         (body.length < 3000 && /człowiekiem|captcha|nie jesteś robotem|verify you are human|access denied/i.test(body))) state = 'check';
     else if (/nie znaleźliśmy|nie znaleziono|brak wyników|znaleźliśmy 0 |(^|\D)0 (wyników|ogłoszeń|results)|no items found|brak ofert/i.test(body)) state = 'empty';
