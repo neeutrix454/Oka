@@ -1,6 +1,7 @@
 #!/bin/bash
 # Instaluje APK, szuka "thinkpad t480" i wypisuje to, co widac na ekranie.
 set -e
+adb shell settings put global hide_error_dialogs 1
 adb install -r Okazje.apk
 adb logcat -c
 adb shell am start -W -n pl.tymon.okazje/.MainActivity

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Otwiera podane kategorie (nazwy stalych z Category.java) i wypisuje pierwsza strone z kazdego serwisu:
 # w nawiasie [] jest nazwa dzialu, ktora pokazal serwis.
+adb shell settings put global hide_error_dialogs 1
 adb install -r Okazje.apk
 adb shell cmd locale set-app-locales pl.tymon.okazje --locales pl-PL
 # Pierwsze uruchomienie zaklada katalog ustawien.

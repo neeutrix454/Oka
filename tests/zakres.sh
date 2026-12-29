@@ -1,6 +1,7 @@
 #!/bin/bash
 # Szuka "Playstation 4" do 250 zl, bez ceny "od" i z uszkodzonymi, bez wybranej kategorii. Aplikacja ma sama przejsc na konsole
 # i doczytac caly zakres cen. W dzienniku "+" to oferta pokazana, a "-" odrzucona.
+adb shell settings put global hide_error_dialogs 1
 adb install -r Okazje.apk
 adb shell cmd locale set-app-locales pl.tymon.okazje --locales pl-PL
 adb shell am start -W -n pl.tymon.okazje/.MainActivity > /dev/null; sleep 6
