@@ -85,6 +85,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
 
         // Strony serwisow laduja sie pod lista; widac je tylko podczas weryfikacji.
         webs = new FrameLayout(this);
+        webs.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         root.addView(webs, new FrameLayout.LayoutParams(-1, -1));
 
         list = new ListView(this);
@@ -325,7 +326,8 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         else if (loading) status.setText(offers.isEmpty() ? "Szukam najniższych cen…" : "Znalezione: " + offers.size() + ". Szukam dalej…");
         else if (!searched) status.setText("Tylko oferty „kup teraz”, od najniższej ceny.");
         else if (offers.isEmpty()) status.setText("Brak pasujących ofert. Zmień cenę, skróć nazwę albo wyłącz „Wszystkie słowa w tytule”.");
-        else status.setText("Ofert: " + offers.size() + ", od najtańszej. Ceny bez dostawy.");
+        else status.setText("Ofert: " + offers.size() + ", od najtańszej. Ceny bez dostawy."
+                + (number(from) < 0 ? " Widzisz same części? Wpisz cenę „Od zł”." : ""));
         more.setVisibility(searched && !loading && canMore ? View.VISIBLE : View.GONE);
     }
 
@@ -335,6 +337,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         checking = l;
         checkText.setText(l.site.label + ": jeśli strona prosi o potwierdzenie, zrób to tutaj. Gdy pokażą się oferty, wrócę do listy.");
         webs.setPadding(0, dp(84), 0, 0);
+        webs.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         checkBar.setVisibility(View.VISIBLE);
         screen.setVisibility(View.GONE);
         l.show(true);
@@ -350,6 +353,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         checking = null;
         l.show(false);
         webs.setPadding(0, 0, 0, 0);
+        webs.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         checkBar.setVisibility(View.GONE);
         screen.setVisibility(View.VISIBLE);
         if (Build.VERSION.SDK_INT >= 33 && back != null) {

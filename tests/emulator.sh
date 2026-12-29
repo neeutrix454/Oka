@@ -21,6 +21,25 @@ echo "== 12 s po szukaniu"; dump
 sleep 45
 adb exec-out screencap -p > ekran3.png
 echo "== 60 s po szukaniu"; dump
+# Drugie szukanie: z cena od 300 zl
+python3 - <<'P'
+import re, subprocess
+x = subprocess.run(["adb", "shell", "cat", "/sdcard/u.xml"], capture_output=True).stdout.decode("utf-8", "replace")
+print("bez tytulu:", [n[:400] for n in re.findall(r"<node[^>]*TextView[^>]*>", x) if 'text=""' in n][:6])
+f = [m for m in re.findall(r'<node[^>]*EditText[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)]
+a, b, c, d = map(int, f[1])
+open("od.txt", "w").write(f"{(a + c) // 2} {(b + d) // 2}")
+P
+adb shell input tap $(cat od.txt)
+sleep 2
+adb shell input text 300
+adb shell input keyevent 66
+sleep 45
+adb exec-out screencap -p > ekran4.png
+echo "== od 300 zl"; dump
+for n in 2 4; do
+  convert ekran$n.png -resize 420x -quality 60 e.jpg && echo "JPG$n:$(base64 -w0 e.jpg)"
+done
 echo "== bledy"
 adb logcat -d -s AndroidRuntime:E | tail -40
 adb shell pidof pl.tymon.okazje
