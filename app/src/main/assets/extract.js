@@ -63,7 +63,7 @@
     // Wersja mobilna i komputerowa maja tytul w innych miejscach, wiec probujemy po kolei.
     function title(card, id, url) {
       var all = [], heart = card.querySelector('[aria-label^="Obserwuj:"], [title^="Obserwuj:"]');
-      card.querySelectorAll('h1, h2, h3, h4, h5, h6, [data-testid="ad-card-title"], [data-cy="ad-card-title"]')
+      card.querySelectorAll('[data-testid="card-title-link"], h4, h6, h3')
         .forEach(function (h) { all.push(text(h)); });
       if (heart) all.push((heart.getAttribute('aria-label') || heart.getAttribute('title')).slice(9));
       card.querySelectorAll('button').forEach(function (b) { if (/^Obserwuj:/.test(text(b))) all.push(text(b).slice(9)); });
@@ -96,14 +96,13 @@
       var body = raw(card), name = title(card, m[1], url);
       var p = card.querySelector('[data-testid="ad-price"]');
       var fee = /([\d \u00a0\u202f.,]+zł)\s*z\s+Pakietem/i.exec(body);
-      var where = card.querySelector('[data-testid="location-date"]');
+      var where = card.querySelector('[data-testid="location-date"], p[data-nx-name="P5"]');
       var c = /(?:^|\n)\s*(Nowe|Używane|Uszkodzone|Odnowione[^\n]*|Powystawowe[^\n]*)\s*(?:\n|$)/i.exec(body);
       // Bez elementu ceny: pierwsza kwota pod tytulem.
       var after = body.indexOf(name) >= 0 ? body.slice(body.lastIndexOf(name) + name.length) : body;
       var price = p ? amounts(raw(p))[0] : amounts(after)[0];
       push(m[1], url, name, price == null ? null : price, fee ? number(fee[1]) : null,
         where ? text(where).split(' - ')[0] : '', c ? c[1].trim() : '', image(card));
-      if (cards === 2) window.__okazjeProba = card.outerHTML;
     });
     if (!cards) Object.keys(state).forEach(function (id) {
       cards++;
@@ -199,5 +198,5 @@
         (body.length < 3000 && /człowiekiem|captcha|nie jesteś robotem|verify you are human|access denied/i.test(body))) state = 'check';
     else if (/nie znaleźliśmy|nie znaleziono|brak wyników|znaleźliśmy 0 |(^|\D)0 (wyników|ogłoszeń|results)|no items found|brak ofert/i.test(body)) state = 'empty';
   }
-  return JSON.stringify({ state: state, offers: offers, proba: window.__okazjeProba || '' });
+  return JSON.stringify({ state: state, offers: offers });
 })();

@@ -44,7 +44,7 @@ echo "== od 300 zl"; dump
 for n in 2 4; do
   convert ekran$n.png -resize 420x -quality 60 e.jpg && echo "JPG$n:$(base64 -w0 e.jpg)"
 done
-echo "== dziennik"; adb logcat -d -s Okazje:V | grep -E "strona|OLX|PROBA" | tail -320 | cut -c1-3300
+echo "== dziennik"; adb logcat -d -s Okazje:V | grep strona
 echo "== bledy"
 adb logcat -d -s AndroidRuntime:E | tail -40
 adb shell pidof pl.tymon.okazje

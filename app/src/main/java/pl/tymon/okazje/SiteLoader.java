@@ -143,9 +143,6 @@ final class SiteLoader {
                 JSONObject o = new JSONObject((String) text);
                 found = o.getString("state");
                 list = o.getJSONArray("offers");
-                String proba = o.optString("proba");
-                if (page == 1 && found.equals("ok") && list.length() == lastCount)
-                    for (int i = 0; i < Math.min(proba.length(), 9000); i += 3000) Log.d(TAG, "PROBA " + proba.substring(i, Math.min(proba.length(), i + 3000)).replace("\n", " "));
             }
         } catch (JSONException e) {
             found = "wait";
@@ -190,9 +187,7 @@ final class SiteLoader {
             Offer offer = new Offer(site, o.optString("id"), o.optString("url"), o.optString("title"),
                     o.optString("match"), o.optString("place"), o.optString("cond"), o.optString("img"),
                     grosze(o, "price"), grosze(o, "total"));
-            boolean fits = offer.url.startsWith("https://") && query.accepts(offer);
-            if (fits) good.add(offer);
-            Log.v(TAG, site + (fits ? " + " : " - ") + Offer.money(offer.price) + " " + offer.condition + " | " + offer.match);
+            if (offer.url.startsWith("https://") && query.accepts(offer)) good.add(offer);
         }
         Log.d(TAG, site + " strona " + page + ": odczytane " + list.length() + ", nowe " + fresh + ", pasuje " + good.size()
                 + ", " + web.getUrl());
