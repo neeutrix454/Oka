@@ -69,6 +69,9 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
     private TextView status, more, checkText, alertsButton;
     private final Map<String, TextView> optionChips = new HashMap<>();
     private String note;
+    private TextView categoryButton;
+    private Category category = Category.ALL;
+    private Query current;
     private SiteLoader checking;
     private OnBackInvokedCallback back;
     private boolean searched;
@@ -169,6 +172,15 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         LinearLayout box = column();
         box.setPadding(dp(16), 0, dp(16), dp(8));
 
+        category = Category.of(prefs.getString("category", ""));
+        categoryButton = label(16, R.color.text);
+        categoryButton.setGravity(Gravity.CENTER_VERTICAL);
+        categoryButton.setPadding(dp(12), 0, dp(12), 0);
+        categoryButton.setBackground(ripple(shape(getColor(R.color.surface), getColor(R.color.line))));
+        categoryButton.setOnClickListener(v -> chooseCategory());
+        setCategory(category);
+        box.addView(categoryButton, margin(new LinearLayout.LayoutParams(-1, dp(48)), 0, 4));
+
         from = field("Od zł", InputType.TYPE_CLASS_NUMBER, 7);
         from.setText(prefs.getString("from", ""));
         to = field("Do zł", InputType.TYPE_CLASS_NUMBER, 7);
@@ -252,10 +264,10 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
     // ---------- szukanie ----------
 
     private void search() {
-        String what = text.getText().toString().trim();
-        if (Query.plain(what).replaceAll("[^\\p{L}\\p{N}]", "").isEmpty()) {
+        String what = typed();
+        if (what.isEmpty() && category == Category.ALL) {
             text.requestFocus();
-            status.setText("Wpisz, czego szukasz, na przykład „thinkpad t480”.");
+            status.setText("Wpisz, czego szukasz, na przykład „thinkpad t480”, albo wybierz kategorię.");
             return;
         }
         int low = number(from), high = number(to);
@@ -275,18 +287,42 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
 
         prefs.edit().putString("text", what).putString("from", from.getText().toString())
                 .putString("to", to.getText().toString()).putString("skip", skip.getText().toString()).apply();
-        remember(what);
+        if (!what.isEmpty()) remember(what);
         note = null;
         searched = true;
         offers.clear();
         results.notifyDataSetChanged();
-        Query q = query();
-        for (SiteLoader l : loaders.values()) if (enabled(l.site)) l.start(q); else l.stop();
+        current = query();
+        for (SiteLoader l : loaders.values()) if (enabled(l.site) && l.site.supports(current)) l.start(current); else l.stop();
         refresh();
     }
 
+    /** Wpisana nazwa; pusta, gdy nie ma w niej zadnej litery ani cyfry. */
+    private String typed() {
+        String s = text.getText().toString().trim();
+        return Query.plain(s).replaceAll("[^\\p{L}\\p{N}]", "").isEmpty() ? "" : s;
+    }
+
+    private void chooseCategory() {
+        Category[] all = Category.values();
+        String[] names = new String[all.length];
+        for (int i = 0; i < all.length; i++) names[i] = all[i].label;
+        new AlertDialog.Builder(this).setTitle("Kategoria")
+                .setSingleChoiceItems(names, category.ordinal(), (d, i) -> {
+                    d.dismiss();
+                    setCategory(all[i]);
+                    if (searched && (category != Category.ALL || !typed().isEmpty())) search();
+                }).setNegativeButton("Anuluj", null).show();
+    }
+
+    private void setCategory(Category c) {
+        category = c;
+        prefs.edit().putString("category", c.name()).apply();
+        categoryButton.setText(c == Category.ALL ? "Kategoria: wszystkie" : "Kategoria: " + c.label);
+    }
+
     private Query query() {
-        return new Query(text.getText().toString(), number(from), number(to), skip.getText().toString(),
+        return new Query(category, typed(), number(from), number(to), skip.getText().toString(),
                 on("allWords", true), on("hideBroken", true), on("shipping", true));
     }
 
@@ -320,8 +356,8 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
                 l.stop();
                 offers.removeIf(o -> o.site == s);
                 results.notifyDataSetChanged();
-            } else if (searched) {
-                l.start(query());
+            } else if (searched && s.supports(current)) {
+                l.start(current);
             }
             refresh();
         }
@@ -350,6 +386,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
                     break;
                 default: break;
             }
+            if (on && searched && !l.site.supports(current)) name += " – wpisz nazwę";
             TextView c = siteChips.get(l.site);
             c.setText(name);
             paint(c, on);
@@ -373,9 +410,9 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
     // ---------- alerty ----------
 
     private void newAlert() {
-        String what = text.getText().toString().trim();
-        if (Query.plain(what).replaceAll("[^\\p{L}\\p{N}]", "").isEmpty()) {
-            note = "Najpierw wpisz u góry, czego szukasz.";
+        String what = typed();
+        if (what.isEmpty() && category == Category.ALL) {
+            note = "Najpierw wpisz u góry, czego szukasz, albo wybierz kategorię.";
             refresh();
             return;
         }
@@ -393,7 +430,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         box.addView(limit, new FrameLayout.LayoutParams(-1, dp(52)));
         int low = number(from);
         AlertDialog d = new AlertDialog.Builder(this).setTitle("Powiadom o nowych")
-                .setMessage("Dam znać, gdy pojawi się nowa oferta „" + what + "”" + (low > 0 ? " od " + low + " zł" : "")
+                .setMessage("Dam znać, gdy pojawi się nowa oferta „" + query().name() + "”" + (low > 0 ? " od " + low + " zł" : "")
                         + " do podanej ceny. Użyję włączonych teraz serwisów i filtrów.")
                 .setView(box).setNegativeButton("Anuluj", null).setPositiveButton("Zapisz", null).create();
         d.show();
@@ -404,12 +441,12 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
                 return;
             }
             Set<Site> sites = EnumSet.noneOf(Site.class);
-            for (Site s : Site.values()) if (enabled(s)) sites.add(s);
+            for (Site s : Site.values()) if (enabled(s) && s.supports(query())) sites.add(s);
             if (sites.isEmpty()) {
                 limit.setError("Włącz co najmniej jeden serwis");
                 return;
             }
-            Alerts.add(this, new Alert(Alerts.nextId(this), new Query(what, low, high, skip.getText().toString(),
+            Alerts.add(this, new Alert(Alerts.nextId(this), new Query(category, what, low, high, skip.getText().toString(),
                     on("allWords", true), on("hideBroken", true), on("shipping", true)), sites));
             note = "Alert zapisany. Pominę oferty, które już są, i dam znać o nowych.";
             d.dismiss();
@@ -436,7 +473,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
                     @Override public View getView(int i, View old, ViewGroup parent) {
                         View v = super.getView(i, old, parent);
                         Alert a = all.get(i);
-                        ((TextView) v.findViewById(android.R.id.text1)).setText(a.query.text + ", " + a.price());
+                        ((TextView) v.findViewById(android.R.id.text1)).setText(a.query.name() + ", " + a.price());
                         ((TextView) v.findViewById(android.R.id.text2)).setText(
                                 (a.checked == 0 ? "Czeka na pierwsze sprawdzenie" : "Sprawdzono: "
                                         + DateUtils.getRelativeTimeSpanString(a.checked, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS))
@@ -453,12 +490,12 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
     }
 
     private void alertMenu(Alert a) {
-        new AlertDialog.Builder(this).setTitle(a.query.text + ", " + a.price())
+        new AlertDialog.Builder(this).setTitle(a.query.name() + ", " + a.price())
                 .setPositiveButton("Pokaż oferty", (d, w) -> apply(a))
                 .setNegativeButton("Zamknij", null)
                 .setNeutralButton("Usuń alert", (d, w) -> {
                     Alerts.remove(this, a.id);
-                    note = "Alert „" + a.query.text + "” usunięty.";
+                    note = "Alert „" + a.query.name() + "” usunięty.";
                     refresh();
                 }).show();
     }
@@ -471,6 +508,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
 
     private void apply(Alert a) {
         text.setText(a.query.text);
+        setCategory(a.query.category);
         from.setText(a.query.from >= 0 ? String.valueOf(a.query.from) : "");
         to.setText(String.valueOf(a.query.to));
         skip.setText(a.query.skipText);

@@ -46,14 +46,14 @@ final class Alert {
     }
 
     JSONObject toJson() throws JSONException {
-        return new JSONObject().put("id", id).put("text", query.text).put("from", query.from).put("to", query.to)
+        return new JSONObject().put("id", id).put("category", query.category.name()).put("text", query.text).put("from", query.from).put("to", query.to)
                 .put("skip", query.skipText).put("allWords", query.allWords).put("hideBroken", query.hideBroken)
                 .put("shipping", query.shippingOnly).put("sites", names(sites)).put("ready", names(ready))
                 .put("seen", new JSONArray(seen)).put("checked", checked).put("problem", problem);
     }
 
     static Alert fromJson(JSONObject o) throws JSONException {
-        Alert a = new Alert(o.getInt("id"), new Query(o.getString("text"), o.getInt("from"), o.getInt("to"),
+        Alert a = new Alert(o.getInt("id"), new Query(Category.of(o.optString("category")), o.getString("text"), o.getInt("from"), o.getInt("to"),
                 o.getString("skip"), o.getBoolean("allWords"), o.getBoolean("hideBroken"), o.getBoolean("shipping")),
                 sites(o.getJSONArray("sites")));
         a.ready.addAll(sites(o.getJSONArray("ready")));

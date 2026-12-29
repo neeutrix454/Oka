@@ -10,13 +10,15 @@ final class Query {
     private static final String[] BROKEN = {"uszkodz", "na czesci", "niesprawn", "zepsut", "nie dziala",
             "niedzialaj", "do naprawy", "dawca", "for parts", "broken", "damaged"};
 
+    final Category category;
     final String text, skipText;
     /** Zlotowki; -1 = bez ograniczenia. */
     final int from, to;
     final boolean allWords, hideBroken, shippingOnly;
     private final List<String> words, skip;
 
-    Query(String text, int from, int to, String skip, boolean allWords, boolean hideBroken, boolean shippingOnly) {
+    Query(Category category, String text, int from, int to, String skip, boolean allWords, boolean hideBroken, boolean shippingOnly) {
+        this.category = category;
         this.text = text.trim().replaceAll("\\s+", " ");
         this.skipText = skip.trim();
         this.from = from;
@@ -26,6 +28,12 @@ final class Query {
         this.shippingOnly = shippingOnly;
         this.words = split(this.text);
         this.skip = split(skip);
+    }
+
+    /** Nazwa do pokazania: "thinkpad (Laptopy)" albo sama kategoria. */
+    String name() {
+        if (text.isEmpty()) return category.label;
+        return category == Category.ALL ? text : text + " (" + category.label + ")";
     }
 
     boolean accepts(Offer o) {

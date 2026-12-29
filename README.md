@@ -9,6 +9,12 @@ Pokazuje tylko dostępne oferty „kup teraz”, od najniższej ceny.
 
 Przy pierwszej instalacji Android zapyta o zgodę na instalowanie aplikacji z przeglądarki.
 
+## Kategorie
+
+Można szukać nazwy w wybranej kategorii albo przeglądać samą kategorię, najlepiej z ceną „Od zł”.
+Lista i adresy działów są w `Category.java`. Vinted ma inny podział, więc dla laptopów, komputerów, podzespołów
+i fotografii aplikacja szuka w całej elektronice.
+
 ## Co trafia na listę
 
 - **OLX:** oferty z zakupem z przesyłką. Filtr „OLX: kup z przesyłką” można wyłączyć.

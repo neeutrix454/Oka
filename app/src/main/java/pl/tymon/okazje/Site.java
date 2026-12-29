@@ -8,7 +8,9 @@ enum Site {
     OLX("OLX", 0xFF00A49F, 10, 3) {
         @Override String url(Query q, int page, boolean newest) {
             String slug = q.text.replaceAll("[^\\p{L}\\p{N}.+]+", "-").replaceAll("^-+|-+$", "");
-            StringBuilder s = new StringBuilder("https://www.olx.pl/oferty/q-").append(enc(slug)).append("/?");
+            StringBuilder s = new StringBuilder("https://www.olx.pl/").append(q.category.olx).append('/');
+            if (!slug.isEmpty()) s.append("q-").append(enc(slug)).append('/');
+            s.append('?');
             if (q.shippingOnly) s.append("courier=1&");
             if (page > 1) s.append("page=").append(page).append('&');
             if (q.from >= 0) s.append("search%5Bfilter_float_price%3Afrom%5D=").append(q.from).append('&');
@@ -18,8 +20,9 @@ enum Site {
     },
     LOKALNIE("Allegro Lokalnie", 0xFFFF5A00, 5, 1) {
         @Override String url(Query q, int page, boolean newest) {
-            StringBuilder s = new StringBuilder("https://allegrolokalnie.pl/oferty/q/").append(enc(q.text))
-                    .append(newest ? "?sort=startingTime-desc" : "?sort=price-asc").append("&zrodlo=lokalnie");
+            StringBuilder s = new StringBuilder("https://allegrolokalnie.pl/oferty").append(q.category.lokalnie);
+            if (!q.text.isEmpty()) s.append("/q/").append(enc(q.text));
+            s.append(newest ? "?sort=startingTime-desc" : "?sort=price-asc").append("&zrodlo=lokalnie");
             if (q.from >= 0) s.append("&price_from=").append(q.from);
             if (q.to >= 0) s.append("&price_to=").append(q.to);
             if (page > 1) s.append("&page=").append(page);
@@ -28,12 +31,18 @@ enum Site {
     },
     VINTED("Vinted", 0xFF0A8A96, 5, 1) {
         @Override String url(Query q, int page, boolean newest) {
-            StringBuilder s = new StringBuilder("https://www.vinted.pl/catalog?search_text=").append(enc(q.text))
-                    .append(newest ? "&order=newest_first" : "&order=price_low_to_high").append("&currency=PLN");
+            StringBuilder s = new StringBuilder("https://www.vinted.pl/catalog?search_text=")
+                    .append(enc(q.text.isEmpty() ? q.category.vintedWord : q.text));
+            for (int id : q.category.vinted) s.append("&catalog%5B%5D=").append(id);
+            s.append(newest ? "&order=newest_first" : "&order=price_low_to_high").append("&currency=PLN");
             if (q.from >= 0) s.append("&price_from=").append(q.from);
             if (q.to >= 0) s.append("&price_to=").append(q.to);
             if (page > 1) s.append("&page=").append(page);
             return s.toString();
+        }
+
+        @Override boolean supports(Query q) {
+            return !q.text.isEmpty() || q.category.vintedWord != null;
         }
     };
 
@@ -52,6 +61,11 @@ enum Site {
     }
 
     abstract String url(Query q, int page, boolean newest);
+
+    /** Czy serwis potrafi pokazac te kategorie bez wpisanej nazwy. */
+    boolean supports(Query q) {
+        return true;
+    }
 
     static String enc(String s) {
         try {

@@ -76,7 +76,25 @@ tap "Nowe oferty"; sleep 25
 adb exec-out screencap -p > ekran8.png
 tap "Alerty ("; sleep 2
 adb exec-out screencap -p > ekran9.png
-for n in 4 5 6 7 8 9; do
+
+# ---- Kategorie: lista, a potem szukanie sama kategoria ----
+adb shell input keyevent BACK; sleep 1
+tap "Kategoria:"; sleep 2
+adb exec-out screencap -p > ekran10.png
+adb shell input keyevent BACK
+for k in LAPTOPS PHOTO; do
+  adb shell am force-stop pl.tymon.okazje
+  echo "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name=\"category\">$k</string><string name=\"from\">300</string><string name=\"to\">700</string></map>" > p.xml
+  adb push p.xml /data/local/tmp/p.xml > /dev/null; adb shell chmod 644 /data/local/tmp/p.xml
+  adb shell "run-as pl.tymon.okazje cp /data/local/tmp/p.xml shared_prefs/okazje.xml"
+  adb logcat -c
+  adb shell am start -W -n pl.tymon.okazje/.MainActivity > /dev/null; sleep 5
+  tap "Szukaj"; sleep 50
+  adb exec-out screencap -p > ekran_$k.png
+  echo "== kategoria $k"; adb logcat -d -s Okazje:V | grep -E "strona|bez wynikow" | cut -c1-500
+  adb shell uiautomator dump /sdcard/u.xml > /dev/null; adb shell cat /sdcard/u.xml | grep -o 'text="[^"]\+"' | tail -28 || true
+done
+for n in 10 _LAPTOPS _PHOTO; do
   convert ekran$n.png -resize 420x -quality 60 e.jpg && echo "JPG$n:$(base64 -w0 e.jpg)"
 done
 echo "== dziennik"; adb logcat -d -s Okazje:V | grep strona

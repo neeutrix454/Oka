@@ -8,7 +8,7 @@ public class QueryTest {
         return new Offer(Site.OLX, "1", "https://x", title, title, "", cond, "", price, 0);
     }
     private static Query q(String text, int from, int to, String skip) {
-        return new Query(text, from, to, skip, true, true, true);
+        return new Query(Category.ALL, text, from, to, skip, true, true, true);
     }
 
     @Test public void slowaICena() {
@@ -27,7 +27,7 @@ public class QueryTest {
         assertFalse(q.accepts(offer("ThinkPad na części", "", 100)));
         assertTrue(q.accepts(offer("ThinkPad bez uszkodzeń", "", 100)));
         assertTrue(q.accepts(offer("ThinkPad nieuszkodzony", "", 100)));
-        assertTrue(new Query("thinkpad", -1, -1, "", true, false, true).accepts(offer("ThinkPad", "Uszkodzone", 100)));
+        assertTrue(new Query(Category.ALL, "thinkpad", -1, -1, "", true, false, true).accepts(offer("ThinkPad", "Uszkodzone", 100)));
     }
 
     @Test public void polskieKoncowki() {
@@ -72,5 +72,32 @@ public class QueryTest {
         assertEquals("300–600 zł", a.price());
         assertEquals("bateria", a.query.skipText);
         assertEquals(2, a.sites.size());
+    }
+
+    @Test public void kategorie() throws Exception {
+        Query q = new Query(Category.LAPTOPS, "", 300, 900, "", true, true, true);
+        assertEquals("https://www.olx.pl/elektronika/komputery/laptopy/?courier=1&search%5Bfilter_float_price%3Afrom%5D=300"
+                + "&search%5Bfilter_float_price%3Ato%5D=900&search%5Border%5D=filter_float_price%3Aasc", Site.OLX.url(q, 1, false));
+        assertEquals("https://allegrolokalnie.pl/oferty/komputery/laptopy-491?sort=price-asc&zrodlo=lokalnie&price_from=300&price_to=900",
+                Site.LOKALNIE.url(q, 1, false));
+        assertEquals("https://www.vinted.pl/catalog?search_text=laptop&catalog%5B%5D=2994&order=price_low_to_high&currency=PLN&price_from=300&price_to=900",
+                Site.VINTED.url(q, 1, false));
+        assertEquals("Laptopy", q.name());
+        assertTrue(q.accepts(offer("Dell Latitude", "", 50000)));
+
+        q = new Query(Category.FASHION, "kurtka zimowa", -1, -1, "", true, true, false);
+        assertTrue(Site.OLX.url(q, 1, false).startsWith("https://www.olx.pl/moda/q-kurtka-zimowa/?search"));
+        assertTrue(Site.LOKALNIE.url(q, 1, false).startsWith("https://allegrolokalnie.pl/oferty/moda/q/kurtka%20zimowa?"));
+        assertTrue(Site.VINTED.url(q, 1, false).contains("search_text=kurtka%20zimowa&catalog%5B%5D=1904&catalog%5B%5D=5&"));
+        assertEquals("kurtka zimowa (Moda)", q.name());
+
+        assertFalse(Site.VINTED.supports(new Query(Category.CARS, "", -1, -1, "", true, true, true)));
+        assertTrue(Site.VINTED.supports(new Query(Category.CARS, "felgi", -1, -1, "", true, true, true)));
+    }
+
+    @Test public void staryAlertBezKategorii() throws Exception {
+        org.json.JSONObject o = new Alert(1, q("t480", -1, 600, ""), java.util.EnumSet.of(Site.OLX)).toJson();
+        o.remove("category");
+        assertEquals(Category.ALL, Alert.fromJson(o).query.category);
     }
 }

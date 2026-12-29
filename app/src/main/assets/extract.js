@@ -47,6 +47,8 @@
   }
 
   function olx() {
+    // Gdy nic nie pasuje, OLX pokazuje pod tym zdaniem przypadkowe ogloszenia z calego serwisu.
+    if (/nie znaleźliśmy żadnych wyników/i.test(raw(document.body))) return;
     var state = {};
     try {
       var s = window.__PRERENDERED_STATE__;

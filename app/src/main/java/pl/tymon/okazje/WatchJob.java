@@ -100,7 +100,7 @@ public class WatchJob extends JobService implements SiteLoader.Listener {
         }
         a.problem = problem.toString();
         a.checked = System.currentTimeMillis();
-        Log.i("Okazje", "alert " + a.id + " „" + a.query.text + "” " + a.price() + ":" + log + ", nowe " + fresh.size());
+        Log.i("Okazje", "alert " + a.id + " „" + a.query.name() + "” " + a.price() + ":" + log + ", nowe " + fresh.size());
         if (Alerts.find(this, a.id) != null) {
             Alerts.update(this, a);
             if (!fresh.isEmpty()) tell(a, fresh);
@@ -128,7 +128,7 @@ public class WatchJob extends JobService implements SiteLoader.Listener {
             for (Offer o : fresh.subList(0, Math.min(6, fresh.size()))) {
                 lines.addLine(Offer.money(o.price) + " – " + o.title + " (" + o.site.label + ")");
             }
-            b.setContentTitle("Nowe oferty (" + fresh.size() + "): " + a.query.text)
+            b.setContentTitle("Nowe oferty (" + fresh.size() + "): " + a.query.name())
                     .setContentText("Najtańsza: " + Offer.money(best.price) + " – " + best.title).setStyle(lines);
             tap = new Intent(this, MainActivity.class).putExtra(EXTRA_ALERT, a.id)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

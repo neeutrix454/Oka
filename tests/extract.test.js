@@ -63,6 +63,8 @@ const plain = `<body><article><a href="/oferta/kurtka"><h3>Kurtka</h3></a><p>-12
   assert.deepEqual(r.offers.map(o => [o.id, o.price, o.cond, o.place]), [['rtx-3070', 1200, 'Używane', 'Kraków'], ['mysz', 49.9, 'Nowe', 'Kraków']]);
   r = await read('https://allegrolokalnie.pl/oferty/q/x', plain);
   assert.deepEqual(r.offers.map(o => [o.id, o.price]), [['kurtka', 35]]);
+  r = await read('https://m.olx.pl/elektronika/komputery/laptopy/', `<body><p>Nie znaleźliśmy żadnych wyników, ale poniżej znajdziesz ogłoszenia powiązane</p>${olxCard('1x', 'Sukienka', '65 zł')}</body>`);
+  assert.deepEqual([r.state, r.offers.length], ['empty', 0]);
   assert.equal((await read('https://www.olx.pl/x', '<body><p>Nie znaleźliśmy żadnych wyników</p>')).state, 'empty');
   assert.equal((await read('https://www.vinted.pl/x', '<title>Just a moment...</title><body>')).state, 'check');
   assert.equal((await read('https://allegrolokalnie.pl/x', '<body>Potwierdź, że jesteś człowiekiem')).state, 'check');
