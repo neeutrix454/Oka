@@ -46,6 +46,14 @@ public class QueryTest {
         assertEquals(java.util.Arrays.asList("ps5 pro", "PlayStation 5 pro"), q("ps5 pro", -1, -1, "").variants());
         assertEquals(1, q("thinkpad t480", -1, -1, "").variants().size());
         assertTrue(q("playstation", -1, -1, "").accepts(offer("PS4 Pro", "", 100)));
+        Query c = new Query(Category.CONSOLES, "Playstation 4", 50, 250, "", true, true, true);
+        assertEquals(java.util.Arrays.asList("Playstation 4 konsola", "PS4 konsola", "Playstation 4 slim"), c.variants(Site.LOKALNIE));
+        assertEquals(java.util.Arrays.asList("Playstation 4"), c.variants(Site.VINTED));
+        assertEquals(java.util.Arrays.asList("Playstation 4", "PS4"), c.variants(Site.OLX));
+        assertEquals(java.util.Arrays.asList("t480"), q("t480", -1, -1, "").variants(Site.LOKALNIE));
+        assertTrue(c.hidesBroken(offer("Konsola PS4 slim. Czytaj opis", "Uszkodzone", 24500)));
+        assertFalse(c.hidesBroken(offer("Gra PS4", "Uszkodzone", 24500)));
+        assertFalse(c.hidesBroken(offer("Konsola PS4", "", 24500)));
         // Kto szuka pada w dziale "Konsole", ten go dostanie.
         assertTrue(new Query(Category.CONSOLES, "pad ps4", -1, -1, "", true, true, true).accepts(offer("Pad PS4", "", 100)));
     }

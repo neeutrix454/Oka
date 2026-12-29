@@ -24,7 +24,7 @@ for i in $(seq 40); do
 done
 pokaz koniec
 adb shell uiautomator dump /sdcard/u.xml > /dev/null; adb shell cat /sdcard/u.xml | grep -o 'text="[^"]\+"' | head -60
-for i in $(seq 25); do adb shell input swipe 500 2000 500 200 120; done; sleep 3
+for i in $(seq 14); do adb shell input swipe 500 1900 500 700 400; done; sleep 3
 pokaz dol
 echo "== dziennik"; adb logcat -d -s Okazje:V
 echo "== bledy"; adb logcat -d -s AndroidRuntime:E | tail -40

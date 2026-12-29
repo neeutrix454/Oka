@@ -405,7 +405,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
 
     private void refresh() {
         boolean loading = false, canMore = false;
-        int reached = Integer.MAX_VALUE;
+        int reached = Integer.MAX_VALUE, broken = 0;
         String problem = null;
         for (SiteLoader l : loaders.values()) {
             boolean on = enabled(l.site);
@@ -427,6 +427,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
                     break;
                 default: break;
             }
+            if (on && searched && l.state != SiteLoader.State.IDLE) broken += l.broken;
             if (on && searched && !l.end && l.site.supports(current)) reached = Math.min(reached, l.reached());
             if (on && searched && !l.site.supports(current)) name += " – wpisz nazwę";
             TextView c = siteChips.get(l.site);
@@ -441,10 +442,11 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         else if (loading) status.setText((offers.isEmpty() ? "Szukam najniższych cen…" : "Znalezione: " + offers.size() + ". Szukam dalej…")
                 + range(reached) + hint());
         else if (!searched) status.setText("Tylko oferty „kup teraz”, od najniższej ceny.");
-        else if (offers.isEmpty()) status.setText("Brak pasujących ofert. Zmień cenę, skróć nazwę albo wyłącz „Wszystkie słowa w tytule”.");
+        else if (offers.isEmpty()) status.setText("Brak pasujących ofert. Zmień cenę, skróć nazwę albo wyłącz „Wszystkie słowa w tytule”."
+                + hidden(broken) + (canMore ? range(reached) : ""));
         else status.setText("Ofert: " + offers.size() + ", od najtańszej. Ceny bez dostawy."
                 + (canMore ? range(reached) + " Droższe pokaże przycisk na dole." : current.to >= 0 ? " Cały zakres cen sprawdzony." : "")
-                + (current.from < 0 ? " Widzisz same części? Wpisz cenę „Od zł”." : "") + hint());
+                + (current.from < 0 ? " Widzisz same części? Wpisz cenę „Od zł”." : "") + hidden(broken) + hint());
         int count = Alerts.all(this).size();
         alertsButton.setText("Alerty (" + count + ")");
         alertsButton.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
@@ -454,6 +456,10 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
     private String range(int reached) {
         if (current == null || current.to < 0 || reached <= 0 || reached >= current.to) return "";
         return " Sprawdzone do " + reached + " z " + current.to + " zł.";
+    }
+
+    private String hidden(int broken) {
+        return broken > 0 ? " Ukryte uszkodzone: " + broken + "." : "";
     }
 
     private String hint() {

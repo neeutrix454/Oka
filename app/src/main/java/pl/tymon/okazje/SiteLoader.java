@@ -46,6 +46,8 @@ final class SiteLoader {
     final Site site;
     State state = State.IDLE;
     int matched;
+    /** Ile pasujacych ofert ukryl filtr "Bez uszkodzonych". */
+    int broken;
     /** Nie ma juz kolejnych stron. */
     boolean end;
 
@@ -90,10 +92,8 @@ final class SiteLoader {
         target = enough;
         perStream = pages;
         streams.clear();
-        for (String name : q.variants()) {
-            streams.add(new Pages(name, q.from, q.to));
-            if (site == Site.VINTED) break; // Vinted sam laczy "PS4" z "PlayStation 4"
-        }
+        for (String name : q.variants(site)) streams.add(new Pages(name, q.from, q.to));
+        broken = 0;
         left = pages * (newestFirst ? streams.size() : 1);
         load();
     }
@@ -257,7 +257,7 @@ final class SiteLoader {
                     o.optString("match"), o.optString("place"), o.optString("cond"), o.optString("img"),
                     grosze(o, "price"), grosze(o, "total"));
             boolean ok = offer.url.startsWith("https://") && query.accepts(offer);
-            if (ok) good.add(offer);
+            if (ok) good.add(offer); else if (query.hidesBroken(offer)) broken++;
             if (details) titles.append(ok ? " | +" : " | -").append(offer.price / 100).append(' ').append(offer.title);
         }
         Log.d(TAG, site + " strona " + now.page + ": odczytane " + list.length() + ", nowe " + fresh + ", pasuje " + good.size()

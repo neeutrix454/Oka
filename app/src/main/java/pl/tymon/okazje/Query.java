@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 /** Czego szukamy i ktore oferty pasuja. */
 final class Query {
     private static final String[] BROKEN = {"uszkodz", "na czesci", "niesprawn", "zepsut", "nie dziala",
-            "niedzialaj", "do naprawy", "dawca", "for parts", "broken", "damaged"};
+            "niedzialaj", "do naprawy", "dawca", "for parts", "broken", "damaged", "defekt", "defect"};
 
     final Category category;
     final String text, skipText;
@@ -68,6 +68,23 @@ final class Query {
         if (other.equals(text)) other = SHORT_PS.matcher(text).replaceAll("PlayStation $1");
         if (!other.equals(text)) out.add(other);
         return out;
+    }
+
+    /** Nazwy dla danego serwisu, najlepiej dobrane do tego, jak on szuka. */
+    List<String> variants(Site site) {
+        List<String> all = variants();
+        if (site == Site.VINTED) return all.subList(0, 1); // Vinted sam laczy "PS4" z "PlayStation 4"
+        if (site != Site.LOKALNIE || !consolesOnly || text.isEmpty() || plain(text).contains("konsol")) return all;
+        // Na Allegro Lokalnie konsole i gry leza w jednym dziale: bez tego slowa to tysiace gier.
+        List<String> out = new ArrayList<>();
+        for (String s : all) out.add(s + " konsola");
+        if (all.size() > 1 && !plain(text).contains("slim")) out.add(text + " slim");
+        return out;
+    }
+
+    /** Oferta pasuje, ale ukrywa ja filtr "Bez uszkodzonych". */
+    boolean hidesBroken(Offer o) {
+        return hideBroken && !accepts(o) && new Query(category, text, from, to, skipText, allWords, false, shippingOnly).accepts(o);
     }
 
     private static final Pattern LONG_PS = Pattern.compile("(?i)\\bplay\\s?station[\\s-]*([1-5])(?!\\d)"),
