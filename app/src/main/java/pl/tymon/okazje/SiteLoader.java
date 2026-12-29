@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.view.ViewGroup;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceError;
@@ -34,6 +35,7 @@ final class SiteLoader {
         void onState(SiteLoader loader);
     }
 
+    private static final String TAG = "Okazje";
     private static final int POLL_MS = 700, TIMEOUT_MS = 30_000, PAUSE_MS = 1_000, ENOUGH = 20, MAX_PAGES = 5;
 
     final Site site;
@@ -185,8 +187,12 @@ final class SiteLoader {
             Offer offer = new Offer(site, o.optString("id"), o.optString("url"), o.optString("title"),
                     o.optString("match"), o.optString("place"), o.optString("cond"), o.optString("img"),
                     grosze(o, "price"), grosze(o, "total"));
-            if (offer.url.startsWith("https://") && query.accepts(offer)) good.add(offer);
+            boolean fits = offer.url.startsWith("https://") && query.accepts(offer);
+            if (fits) good.add(offer);
+            Log.v(TAG, site + (fits ? " + " : " - ") + Offer.money(offer.price) + " " + offer.condition + " | " + offer.match);
         }
+        Log.d(TAG, site + " strona " + page + ": odczytane " + list.length() + ", nowe " + fresh + ", pasuje " + good.size()
+                + ", " + web.getUrl());
         matched += good.size();
         if (!good.isEmpty()) listener.onOffers(good);
         // Strona 1 moze miec same licytacje, dlatego konczymy dopiero, gdy dalsza nie wnosi nic nowego.
