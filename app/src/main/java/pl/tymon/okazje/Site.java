@@ -5,7 +5,7 @@ import java.net.URLEncoder;
 
 /** Trzy serwisy i adresy ich zwyklych stron wynikow: od najnizszej ceny albo od najnowszych. */
 enum Site {
-    OLX("OLX", 0xFF00A49F, 10, 3, 24, 60, 1_500) {
+    OLX("OLX", 0xFF00A49F, 10, 3, 24, 60, 1_500, 5) {
         @Override String url(Query q, int page, boolean newest) {
             String slug = q.text.replaceAll("[^\\p{L}\\p{N}.+]+", "-").replaceAll("^-+|-+$", "");
             StringBuilder s = new StringBuilder("https://www.olx.pl/").append(q.category.olx).append('/');
@@ -18,7 +18,7 @@ enum Site {
             return s.append("search%5Border%5D=").append(newest ? "created_at%3Adesc" : "filter_float_price%3Aasc").toString();
         }
     },
-    LOKALNIE("Allegro Lokalnie", 0xFFFF5A00, 5, 1, 50, 8, 4_000) {
+    LOKALNIE("Allegro Lokalnie", 0xFFFF5A00, 5, 1, 50, 8, 4_000, 1) {
         @Override String url(Query q, int page, boolean newest) {
             String path = q.category.lokalnie, what = q.text.isEmpty() ? q.category.word : q.text;
             String own = q.consolesOnly ? Consoles.section(q.text) : "";
@@ -36,7 +36,7 @@ enum Site {
             return s.toString();
         }
     },
-    VINTED("Vinted", 0xFF0A8A96, 5, 1, 9, 20, 1_500) {
+    VINTED("Vinted", 0xFF0A8A96, 5, 1, 9, 20, 1_500, 1) {
         @Override String url(Query q, int page, boolean newest) {
             StringBuilder s = new StringBuilder("https://www.vinted.pl/catalog?search_text=")
                     .append(enc(q.text));
@@ -65,8 +65,10 @@ enum Site {
     final int full;
     /** Przerwa miedzy stronami w milisekundach. Allegro Lokalnie przy szybkim czytaniu prosi o weryfikacje. */
     final int pause;
+    /** Ile stron najnowszych ofert wystarczy, zeby policzyc zwykla cene. */
+    final int sample;
 
-    Site(String label, int color, int pages, int recent, int cap, int full, int pause) {
+    Site(String label, int color, int pages, int recent, int cap, int full, int pause, int sample) {
         this.label = label;
         this.color = color;
         this.pages = pages;
@@ -74,6 +76,7 @@ enum Site {
         this.cap = cap;
         this.full = full;
         this.pause = pause;
+        this.sample = sample;
     }
 
     abstract String url(Query q, int page, boolean newest);

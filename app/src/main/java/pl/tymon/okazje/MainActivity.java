@@ -23,6 +23,7 @@ import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.text.format.DateUtils;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -50,6 +51,7 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -79,6 +81,18 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
     private SiteLoader checking;
     private OnBackInvokedCallback back;
     private boolean searched;
+
+    // Tryb "Tylko okazje": najpierw probka i zwykla cena, potem szukanie tanszych.
+    private static final int NONE = 0, SAMPLING = 1, HUNTING = 2;
+    private int phase = NONE;
+    private final List<Offer> pool = new ArrayList<>(), sample = new ArrayList<>();
+    private final Set<String> known = new HashSet<>();
+    private final Set<Site> hunted = EnumSet.noneOf(Site.class);
+    private Deals deals;
+    /** Zwykla cena podana recznie (zl) i nazwa, ktorej dotyczy. */
+    private int own;
+    private String ownFor = "";
+    private TextView allChip, dealsChip, usualButton;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -194,6 +208,17 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         setCategory(category);
         box.addView(categoryButton, margin(new LinearLayout.LayoutParams(-1, dp(48)), 0, 4));
 
+        LinearLayout modes = row();
+        allChip = chip();
+        allChip.setText("Wszystkie oferty");
+        allChip.setOnClickListener(v -> setMode(false));
+        dealsChip = chip();
+        dealsChip.setText("Tylko okazje");
+        dealsChip.setOnClickListener(v -> setMode(true));
+        modes.addView(allChip, new LinearLayout.LayoutParams(0, dp(48), 1));
+        modes.addView(dealsChip, margin(new LinearLayout.LayoutParams(0, dp(48), 1), 8, 0));
+        box.addView(modes, margin(new LinearLayout.LayoutParams(-1, -2), 0, 8));
+
         from = field("Od zł", InputType.TYPE_CLASS_NUMBER, 7);
         from.setText(prefs.getString("from", ""));
         to = field("Do zł", InputType.TYPE_CLASS_NUMBER, 7);
@@ -223,6 +248,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         box.addView(scroll(sites), margin(new LinearLayout.LayoutParams(-1, -2), 0, 8));
 
         LinearLayout options = row();
+        options.addView(option("byPercent", "Największa obniżka", false), margin(new LinearLayout.LayoutParams(-2, dp(48)), 0, 0));
         options.addView(option("allWords", "Wszystkie słowa w tytule"));
         options.addView(option("hideBroken", "Bez uszkodzonych"), margin(new LinearLayout.LayoutParams(-2, dp(48)), 8, 0));
         options.addView(option("shipping", "OLX: kup z przesyłką"), margin(new LinearLayout.LayoutParams(-2, dp(48)), 8, 0));
@@ -235,6 +261,13 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         status = label(14, R.color.muted);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         box.addView(status, margin(new LinearLayout.LayoutParams(-1, -2), 0, 8));
+
+        usualButton = button("", false);
+        usualButton.setTextSize(15);
+        usualButton.setVisibility(View.GONE);
+        usualButton.setOnClickListener(v -> askUsual());
+        box.addView(usualButton, margin(new LinearLayout.LayoutParams(-2, dp(48)), 0, 8));
+        paintMode();
 
         LinearLayout watch = row();
         TextView add = button("Powiadom o nowych", false);
@@ -292,6 +325,11 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
             status.setText("Włącz co najmniej jeden serwis.");
             return;
         }
+        if (dealMode() && what.isEmpty()) {
+            text.requestFocus();
+            status.setText("Wpisz konkretną rzecz, na przykład „iphone 13”. Okazję widać dopiero w porównaniu z takimi samymi ofertami.");
+            return;
+        }
         aim(what);
         InputMethodManager ime = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
         ime.hideSoftInputFromWindow(text.getWindowToken(), 0);
@@ -305,8 +343,144 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         offers.clear();
         results.notifyDataSetChanged();
         current = query();
-        for (SiteLoader l : loaders.values()) if (enabled(l.site) && l.site.supports(current)) l.start(current); else l.stop();
+        phase = NONE;
+        deals = null;
+        pool.clear();
+        sample.clear();
+        known.clear();
+        hunted.clear();
+        if (dealMode()) {
+            if (!ownKey().equals(ownFor)) own = 0;
+            // Zwykla cena nie moze zalezec od ceny "do", bo wtedy wyszlaby za niska.
+            current = limits(low, -1);
+        }
+        for (SiteLoader l : loaders.values()) if (enabled(l.site) && l.site.supports(current)) launch(l); else l.stop();
+        if (dealMode()) phase = SAMPLING; // dopiero teraz, bo loadery zglaszaja stan juz przy starcie
         refresh();
+        judgeSoon();
+    }
+
+    private void launch(SiteLoader l) {
+        if (!dealMode()) l.start(current);
+        else if (phase == HUNTING) {
+            hunted.add(l.site);
+            l.hunt(current);
+        } else l.sample(current);
+    }
+
+    // ---------- okazje ----------
+
+    private boolean dealMode() { return on("deals", false); }
+
+    private String ownKey() { return category.name() + "/" + typed().toLowerCase(java.util.Locale.ROOT); }
+
+    private Query limits(int low, int high) {
+        return new Query(category, typed(), low, high, skip.getText().toString(),
+                on("allWords", true), on("hideBroken", true), on("shipping", true));
+    }
+
+    private void setMode(boolean only) {
+        if (dealMode() == only) return;
+        prefs.edit().putBoolean("deals", only).apply();
+        paintMode();
+        note = null;
+        if (searched) search(); else refresh();
+    }
+
+    private void paintMode() {
+        paint(allChip, !dealMode());
+        paint(dealsChip, dealMode());
+        optionChips.get("byPercent").setVisibility(dealMode() ? View.VISIBLE : View.GONE);
+        ((LinearLayout.LayoutParams) optionChips.get("allWords").getLayoutParams()).setMarginStart(dealMode() ? dp(8) : 0);
+    }
+
+    private boolean busy() {
+        for (SiteLoader l : loaders.values()) if (enabled(l.site) && l.state == SiteLoader.State.LOADING) return true;
+        return false;
+    }
+
+    /** Osobno, bo stan zmienia sie w srodku pracy loadera. */
+    private void judgeSoon() {
+        if (dealMode() && phase != NONE) list.post(this::judge);
+    }
+
+    /** Gdy probka jest gotowa, liczy zwykla cene i zaczyna szukac tanszych ofert. */
+    private void judge() {
+        if (!dealMode() || isDestroyed()) return;
+        if (phase == HUNTING) {
+            // Serwis, ktory dolaczyl pozniej, np. po weryfikacji: on tez ma jeszcze poszukac tanszych.
+            for (SiteLoader l : loaders.values()) if (enabled(l.site) && deals.ready() && l.state == SiteLoader.State.DONE && !hunted.contains(l.site)) launch(l);
+            return;
+        }
+        if (phase != SAMPLING || busy() || checking != null) return;
+        Deals d = new Deals(current, sample, own * 100L);
+        boolean waiting = false;
+        for (SiteLoader l : loaders.values()) if (enabled(l.site)) waiting |= l.state != SiteLoader.State.DONE;
+        if (!d.ready() && waiting) return; // za malo danych, a ktorys serwis jeszcze moze je dac
+        deals = d;
+        phase = HUNTING;
+        Log.i("Okazje", "zwykla cena " + d.usual / 100 + " (" + d.low / 100 + "-" + d.high / 100 + "), z " + d.count + " z " + sample.size() + " ofert, szukam " + d.from() + "-" + d.to());
+        int low = number(from), high = number(to);
+        if (d.ready()) {
+            low = Math.max(low, d.from());
+            high = high < 0 ? d.to() : Math.min(high, d.to());
+        }
+        current = limits(low, high);
+        hunted.clear();
+        rebuild();
+        if (d.ready() && low <= high) {
+            for (SiteLoader l : loaders.values()) if (enabled(l.site) && l.state == SiteLoader.State.DONE) launch(l);
+        } else for (Site s : Site.values()) hunted.add(s);
+        refresh();
+    }
+
+    /** Wybiera z zebranych ofert te do pokazania. */
+    private void rebuild() {
+        offers.clear();
+        Query q = query();
+        if (deals != null) for (Offer o : pool) {
+            if (q.accepts(o) && (deals.ready() ? deals.isDeal(o) : !Deals.isExtra(o.title, q.text))) offers.add(o);
+        }
+        sort();
+    }
+
+    private void askUsual() {
+        EditText price = field("Zwykła cena (zł)", InputType.TYPE_CLASS_NUMBER, 7);
+        if (deals != null && deals.usual > 0) price.setText(String.valueOf(deals.usual / 100));
+        price.setSelectAllOnFocus(true);
+        price.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        FrameLayout box = new FrameLayout(this);
+        box.setPadding(dp(24), dp(12), dp(24), 0);
+        box.addView(price, new FrameLayout.LayoutParams(-1, dp(52)));
+        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle("Zwykła cena")
+                .setMessage("Do tej ceny porównuję oferty. Popraw ją, jeśli wiesz, ile to naprawdę kosztuje.")
+                .setView(box).setNegativeButton("Anuluj", null)
+                .setPositiveButton("Porównaj", (d, w) -> setUsual(Math.max(0, number(price))));
+        if (own > 0) b.setNeutralButton("Policz z ofert", (d, w) -> setUsual(0));
+        b.show();
+    }
+
+    private void setUsual(int zl) {
+        own = zl;
+        ownFor = ownKey();
+        for (SiteLoader l : loaders.values()) if (l.state == SiteLoader.State.LOADING) {
+            search(); // jeszcze cos sie wczytuje, wiec zaczynamy od nowa z ta cena
+            return;
+        }
+        current = limits(number(from), -1);
+        phase = SAMPLING;
+        judge();
+    }
+
+    private String dealStatus(boolean loading, boolean canMore, int reached) {
+        if (phase == SAMPLING || deals == null) return "Krok 1 z 2: sprawdzam, ile to zwykle kosztuje… Ofert do porównania: " + sample.size() + ".";
+        if (!deals.ready()) return "Za mało ofert, żeby policzyć zwykłą cenę (" + deals.count + "). Pokazuję wszystkie od najtańszej. Znasz cenę? Wpisz ją poniżej.";
+        String from = own > 0 ? "" : " Zwykła cena policzona z " + deals.count + " ofert.";
+        String mixed = deals.mixed() ? " Uwaga: pod tą nazwą są rzeczy w bardzo różnych cenach. Wpisz dokładny model, żeby porównanie było trafne." : "";
+        if (loading) return "Krok 2 z 2: szukam tańszych niż zwykle… Okazje: " + offers.size() + "." + range(reached) + mixed;
+        if (offers.isEmpty()) return "Teraz nic nie jest wyraźnie tańsze niż zwykle." + from + (canMore ? range(reached) : "") + " Możesz ustawić powiadomienie." + mixed;
+        return "Okazje: " + offers.size() + ", każda co najmniej " + Deals.GOOD + "% tańsza niż zwykle." + from
+                + (canMore ? range(reached) + " Kolejne pokaże przycisk na dole." : "") + mixed;
     }
 
     /** Sama nazwa konsoli, np. "Playstation 4", w ogolnej kategorii: szukamy konsol, a nie gier. */
@@ -367,19 +541,31 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
     }
 
     @Override public void onOffers(List<Offer> fresh) {
-        offers.addAll(fresh);
-        sort();
+        if (!dealMode()) {
+            offers.addAll(fresh);
+            sort();
+            return;
+        }
+        for (Offer o : fresh) if (known.add(o.site + ":" + o.id)) {
+            pool.add(o);
+            if (phase != HUNTING) sample.add(o);
+        }
+        if (deals != null) rebuild();
     }
 
     @Override public void onState(SiteLoader l) {
         if (checking == l && l.state != SiteLoader.State.CHECK && l.state != SiteLoader.State.ERROR) closeCheck();
         refresh();
+        judgeSoon();
     }
 
     private void sort() {
         boolean fees = on("fees", false);
-        Collections.sort(offers, Comparator.comparingLong((Offer o) -> fees ? o.total : o.price)
-                .thenComparingLong(o -> o.total));
+        Comparator<Offer> order = Comparator.comparingLong((Offer o) -> fees ? o.total : o.price).thenComparingLong(o -> o.total);
+        if (dealMode() && deals != null && on("byPercent", false)) {
+            order = Comparator.comparingInt((Offer o) -> -deals.percent(o)).thenComparing(order);
+        }
+        Collections.sort(offers, order);
         results.notifyDataSetChanged();
     }
 
@@ -397,11 +583,14 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
             if (!now) {
                 l.stop();
                 offers.removeIf(o -> o.site == s);
+                pool.removeIf(o -> o.site == s);
+                known.removeIf(k -> k.startsWith(s + ":"));
                 results.notifyDataSetChanged();
             } else if (searched && s.supports(current)) {
-                l.start(current);
+                launch(l);
             }
             refresh();
+            judgeSoon();
         }
     }
 
@@ -414,7 +603,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
             String name = l.site.label;
             if (on) switch (l.state) {
                 case LOADING: loading = true; name += " …"; break;
-                case DONE: name += " " + l.matched; canMore |= !l.end; break;
+                case DONE: name += " " + (dealMode() ? shown(l.site) : l.matched); canMore |= !l.end; break;
                 case CHECK:
                     if (l.asks) {
                         name += " – potwierdź";
@@ -449,9 +638,11 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
             status.setTextColor(getColor(R.color.text));
             status.setText(note);
         } else if (problem != null) status.setText(problem + (offers.isEmpty() ? "" : " Znalezione do tej pory: " + offers.size() + (loading ? ", szukam dalej…" : ".")));
+        else if (searched && dealMode()) status.setText(dealStatus(loading, canMore, reached) + hint());
         else if (loading) status.setText((offers.isEmpty() ? "Szukam najniższych cen…" : "Znalezione: " + offers.size() + ". Szukam dalej…")
                 + range(reached) + hint());
-        else if (!searched) status.setText("Tylko oferty „kup teraz”, od najniższej ceny.");
+        else if (!searched) status.setText(dealMode() ? "Policzę, ile to zwykle kosztuje, i pokażę oferty tańsze o co najmniej " + Deals.GOOD + "%."
+                : "Tylko oferty „kup teraz”, od najniższej ceny.");
         else if (offers.isEmpty()) status.setText("Brak pasujących ofert. Zmień cenę, skróć nazwę albo wyłącz „Wszystkie słowa w tytule”."
                 + hidden(broken) + (canMore ? range(reached) : ""));
         else status.setText("Ofert: " + offers.size() + ", od najtańszej. Ceny bez dostawy."
@@ -460,7 +651,18 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         int count = Alerts.all(this).size();
         alertsButton.setText("Alerty (" + count + ")");
         alertsButton.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
-        more.setVisibility(searched && !loading && canMore ? View.VISIBLE : View.GONE);
+        boolean usual = dealMode() && searched && deals != null;
+        usualButton.setVisibility(usual ? View.VISIBLE : View.GONE);
+        if (usual) usualButton.setText(!deals.ready() ? "Wpisz zwykłą cenę" : (own > 0 ? "Twoja zwykła cena: " : "Zwykła cena: ok. ")
+                + Offer.money(deals.usual / 100 * 100) + "  ✎");
+        more.setText(dealMode() ? "Szukaj dalej" : "Pokaż droższe");
+        more.setVisibility(searched && !loading && canMore && phase != SAMPLING ? View.VISIBLE : View.GONE);
+    }
+
+    private int shown(Site s) {
+        int n = 0;
+        for (Offer o : offers) if (o.site == s) n++;
+        return n;
     }
 
     private String range(int reached) {
@@ -496,13 +698,16 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
             return;
         }
         EditText limit = field("Cena do (zł)", InputType.TYPE_CLASS_NUMBER, 7);
-        limit.setText(to.getText());
+        boolean judged = dealMode() && deals != null && deals.ready() && searched;
+        int bargain = judged ? (int) (deals.usual * (100 - Deals.GOOD) / 10_000) : -1;
+        // W trybie okazji proponujemy cene, od ktorej to juz okazja.
+        if (judged && (number(to) < 0 || number(to) > bargain)) limit.setText(String.valueOf(bargain)); else limit.setText(to.getText());
         limit.setSelectAllOnFocus(true);
         limit.setImeOptions(EditorInfo.IME_ACTION_DONE);
         FrameLayout box = new FrameLayout(this);
         box.setPadding(dp(24), dp(12), dp(24), 0);
         box.addView(limit, new FrameLayout.LayoutParams(-1, dp(52)));
-        int low = number(from);
+        int low = judged ? Math.max(number(from), (int) (deals.usual * Deals.FLOOR / 10_000)) : number(from);
         AlertDialog d = new AlertDialog.Builder(this).setTitle("Powiadom o nowych")
                 .setMessage("Dam znać, gdy pojawi się nowa oferta „" + query().name() + "”" + (low > 0 ? " od " + low + " zł" : "")
                         + " do podanej ceny. Użyję włączonych teraz serwisów i filtrów.")
@@ -581,6 +786,8 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
     }
 
     private void apply(Alert a) {
+        prefs.edit().putBoolean("deals", false).apply(); // alert pokazuje wszystko do swojej ceny
+        paintMode();
         text.setText(a.query.text);
         setCategory(a.query.category);
         asked = a.query.text;
@@ -624,6 +831,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(back);
             back = null;
         }
+        judgeSoon();
     }
 
     @SuppressWarnings("deprecation")
@@ -668,7 +876,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
 
     private static final class Row {
         ImageView image;
-        TextView title, price, total, meta;
+        TextView title, price, deal, total, meta;
     }
 
     private final class Results extends BaseAdapter {
@@ -696,6 +904,8 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
                 LinearLayout words = column();
                 r.price = label(20, R.color.text);
                 r.price.setTypeface(Typeface.DEFAULT_BOLD);
+                r.deal = label(14, R.color.accent);
+                r.deal.setTypeface(Typeface.DEFAULT_BOLD);
                 r.total = label(13, R.color.muted);
                 r.title = label(15, R.color.text);
                 r.title.setMaxLines(2);
@@ -704,6 +914,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
                 r.meta.setMaxLines(2);
                 r.meta.setEllipsize(TextUtils.TruncateAt.END);
                 words.addView(r.price);
+                words.addView(r.deal);
                 words.addView(r.total);
                 words.addView(r.title, margin(new LinearLayout.LayoutParams(-1, -2), 0, 2));
                 words.addView(r.meta, margin(new LinearLayout.LayoutParams(-1, -2), 0, 4));
@@ -715,6 +926,14 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
             r.price.setText(Offer.money(o.price));
             r.total.setText(Offer.money(o.total) + " z opłatą serwisu");
             r.total.setVisibility(o.total > o.price ? View.VISIBLE : View.GONE);
+            int percent = dealMode() && deals != null ? deals.percent(o) : 0;
+            r.deal.setVisibility(percent >= Deals.GOOD ? View.VISIBLE : View.GONE);
+            if (percent >= Deals.GOOD) {
+                boolean odd = percent >= 50;
+                r.deal.setTextColor(getColor(odd ? R.color.warn : R.color.accent));
+                r.deal.setText((percent >= Deals.GREAT ? "Duża okazja: " : "") + "−" + percent + "%, zwykle ok. " + Offer.money(deals.reference(o) / 100 * 100)
+                        + (odd ? ". Podejrzanie tanio, sprawdź opis" : ""));
+            }
             r.title.setText(o.title);
             StringBuilder m = new StringBuilder(o.site.label);
             if (!o.condition.isEmpty()) m.append(" · ").append(o.condition);
@@ -828,7 +1047,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
             boolean now = !on(key, def);
             prefs.edit().putBoolean(key, now).apply();
             paint(c, now);
-            if (key.equals("fees")) sort();
+            if (key.equals("fees") || key.equals("byPercent")) sort();
             else if (searched) search();
         });
         return c;

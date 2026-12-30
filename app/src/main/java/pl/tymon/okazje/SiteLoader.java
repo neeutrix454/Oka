@@ -41,7 +41,7 @@ final class SiteLoader {
     }
 
     private static final String TAG = "Okazje";
-    private static final int POLL_MS = 700, TIMEOUT_MS = 30_000, AGAIN_MS = 6_000, ENOUGH = 20, PLENTY = 100;
+    private static final int POLL_MS = 700, TIMEOUT_MS = 30_000, AGAIN_MS = 6_000, ENOUGH = 20, PLENTY = 100, HUNT = 25;
 
     final Site site;
     State state = State.IDLE;
@@ -82,6 +82,18 @@ final class SiteLoader {
         again = false;
         // Z podana cena "do" czytamy caly zakres, ale przy setkach ofert dopiero po przewinieciu listy na dol.
         if (q.to >= 0) begin(q, false, PLENTY, site.full); else begin(q, false, ENOUGH, site.pages);
+    }
+
+    /** Probka ofert w kazdej cenie, z ktorej liczymy zwykla cene: najnowsze, a nie najtansze. */
+    void sample(Query q) {
+        again = false;
+        begin(q, true, Integer.MAX_VALUE, site.sample);
+    }
+
+    /** Oferty tansze niz zwykle; q ma juz zawezony przedzial cen. */
+    void hunt(Query q) {
+        again = false;
+        begin(q, false, PLENTY, Math.min(site.full, HUNT));
     }
 
     /** Najnowsze oferty dla alertu; full = pierwszy raz, spisujemy wszystkie zastane. */
