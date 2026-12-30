@@ -294,7 +294,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         watch.addView(add, new LinearLayout.LayoutParams(-2, dp(48)));
         watch.addView(alertsButton, margin(new LinearLayout.LayoutParams(-2, dp(48)), 8, 0));
         box.addView(watch, margin(new LinearLayout.LayoutParams(-1, -2), 0, 10));
-        box.addView(brokenButton, margin(new LinearLayout.LayoutParams(-2, dp(48)), 0, 0));
+        box.addView(brokenButton, margin(new LinearLayout.LayoutParams(-2, dp(48)), 0, 2));
         ((LinearLayout.LayoutParams) brokenButton.getLayoutParams()).bottomMargin = dp(10);
         return box;
     }

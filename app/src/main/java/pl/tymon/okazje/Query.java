@@ -14,7 +14,8 @@ final class Query {
     /** Komputer z Windowsem to nie program, a "Windows na laptopa" juz tak. */
     private static final Pattern HARDWARE = Pattern.compile("(?<!na )(?<!do )(?<!dla )\\b(laptop\\w*|notebook\\w*|netbook\\w*|ultrabook\\w*|komputer|komputery|tablet\\w*|poleasing\\w*|telefon\\w*|smartfon\\w*"
             + "|lumia|thinkpad|probook|elitebook|latitude|macbook|ideapad|vivobook|terminal\\w*|mysz\\w*|klawiatur\\w*|kinect|kierownic\\w*|kontroler\\w*|ryzen|i[3579]-\\d+|\\d+\\s?gb ram)\\b"),
-            SERVICE = Pattern.compile("\\b(instalacja|instaluje|instalowanie|naprawa|naprawy|serwis|uslug[ai]|formatowanie|skup)\\b");
+            SERVICE = Pattern.compile("\\b(instalacja|instaluje|instalowanie|naprawa|naprawy|serwis|uslug[ai]|formatowanie|skup)\\b"),
+            BOOK = Pattern.compile("ksiazk|ksiazecz|ksieg[ai]\\b|podreczn|cwiczeni|krok po kroku|dla kazdego|dla orlow|dla opornych|czasopism|\\bgazet|\\bbiblia|pc format|pc world|komputer swiat|\\bkurs\\b|\\binstrukcja\\b");
 
     final Category category;
     final String text, skipText;
@@ -64,6 +65,7 @@ final class Query {
     private boolean isProgram(Offer o, String s) {
         String t = norm(o.title);
         if (HARDWARE.matcher(t).find() || SERVICE.matcher(t).find()) return false;
+        if (BOOK.matcher(t).find() && !BOOK.matcher(norm(text)).find()) return false; // chyba ze ktos szuka wlasnie ksiazki
         if (o.site != Site.OLX && o.site != Site.VINTED) return true;
         switch (category) {
             case WINDOWS: return s.matches("(?s).*(windows|\\bwin\\s?(xp|vista|7|8|10|11|9[58])|linux|ubuntu|macos|ms[- ]?dos|system operacyjny).*") && !s.matches("(?s).*\\b(corel|adobe|autocad|photoshop)\\w*.*");

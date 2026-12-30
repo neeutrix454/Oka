@@ -115,10 +115,11 @@ public class DealsTest {
         assertEquals("https://allegrolokalnie.pl/oferty/oprogramowanie/systemy-operacyjne-258226?sort=price-asc&zrodlo=lokalnie", Site.LOKALNIE.url(q, 1, false));
         assertFalse(Site.VINTED.supports(q));
         for (String t : new String[]{"Windows 10 Pro 64-bit PL DVD OEM", "Płyta instalacyjna Windows XP Home", "Klucz Win 11 Home", "Windows 7 na laptopa Dell, naklejka COA"}) assertTrue(t, q.accepts(offer(t, 50)));
-        for (String t : new String[]{"Laptop Dell Windows 10", "HP ProBook 4530s Windows 7", "Instalacja systemu Windows", "Microsoft Office 2021 klucz", "Adobe Photoshop 2026 Windows / MacOS"}) assertFalse(t, q.accepts(offer(t, 50)));
+        for (String t : new String[]{"Laptop Dell Windows 10", "HP ProBook 4530s Windows 7", "Instalacja systemu Windows", "Windows XP Professional ćwiczenia praktyczne", "Windows 2000 server - Księga eksperta", "Czasopismo PC Format z Windows", "Microsoft Office 2021 klucz", "Adobe Photoshop 2026 Windows / MacOS"}) assertFalse(t, q.accepts(offer(t, 50)));
         assertTrue("Allegro ma osobny dzial", q.accepts(with(Site.ALLEGRO, "Fedora 40 DVD", "Nowe", 20)));
         assertTrue(new Query(Category.OFFICE, "", -1, -1, "", true, true, true).accepts(offer("Microsoft Office 2021 klucz", 50)));
         assertFalse(new Query(Category.OFFICE, "", -1, -1, "", true, true, true).accepts(offer("Windows 10 Pro", 50)));
+        assertTrue(new Query(Category.WINDOWS, "windows xp ćwiczenia", -1, -1, "", true, true, true).accepts(offer("Windows XP Professional ćwiczenia praktyczne", 8)));
         q = new Query(Category.WINDOWS, "windows 10", -1, -1, "", true, true, true);
         assertTrue(new Deals(q, many("Windows 10 Pro płyta", 100, 110, 120, 130, 140, 150), 0).isDeal(offer("Płyta Windows 10 Pro", 80)));
     }
