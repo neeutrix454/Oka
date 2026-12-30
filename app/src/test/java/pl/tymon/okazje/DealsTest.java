@@ -30,6 +30,9 @@ public class DealsTest {
         assertTrue(Deals.isExtra("Klawiatura Lenovo Thinkpad T480", "thinkpad t480"));
         assertFalse(Deals.isExtra("Laptop Lenovo ThinkPad T480 i5 16GB", "thinkpad t480"));
         assertFalse(Deals.isExtra("Bateria do ThinkPad T480", "bateria thinkpad t480"));
+        for (String s : new String[]{"Thinkpad T480 i5-8250U 0GB/0GB", "Lenovo ThinkPad T480 bez RAM i dysku", "ThinkPad T480 wada matrycy"}) assertTrue(s, Deals.isExtra(s, "thinkpad t480"));
+        for (String s : new String[]{"ThinkPad T480 bez zasilacza", "ThinkPad T480 bez wad", "ThinkPad T480 500GB"}) assertFalse(s, Deals.isExtra(s, "thinkpad t480"));
+        assertTrue(Deals.isExtra("iPhone 13 blokada iCloud", "iphone 13"));
         assertTrue(Deals.isExtra("Pad do PS4", "ps4"));
         assertFalse(Deals.isExtra("Konsola PlayStation 4 Slim + pad", "ps4"));
         assertTrue(Deals.isExtra("Chłodzenie RTX 3060", "rtx 3060"));

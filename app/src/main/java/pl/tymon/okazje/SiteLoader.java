@@ -63,7 +63,9 @@ final class SiteLoader {
     private Pages now;
     private int left, perStream, target, run, lastCount, checks;
     private long deadline;
-    private boolean shown, newest, again;
+    private boolean shown, newest, again, hunting;
+    /** Ile stron z rzedu nie bylo nic pasujacego: OLX, gdy skoncza mu sie wyniki, podsuwa przypadkowe ogloszenia. */
+    private int dry;
     /** Serwis prosi o potwierdzenie, ze jestes czlowiekiem; inaczej strona sie po prostu nie wczytala. */
     boolean asks;
     /** Juz raz prosil, wiec dalej czytamy dwa razy wolniej. */
@@ -94,6 +96,7 @@ final class SiteLoader {
     void hunt(Query q) {
         again = false;
         begin(q, false, PLENTY, Math.min(site.full, HUNT));
+        hunting = true;
     }
 
     /** Najnowsze oferty dla alertu; full = pierwszy raz, spisujemy wszystkie zastane. */
@@ -104,6 +107,8 @@ final class SiteLoader {
     private void begin(Query q, boolean newestFirst, int enough, int pages) {
         query = q;
         newest = newestFirst;
+        hunting = false;
+        dry = 0;
         ids.clear();
         matched = 0;
         end = false;
@@ -122,6 +127,7 @@ final class SiteLoader {
         if (end || state != State.DONE) return;
         target = matched + (query.to < 0 ? ENOUGH : PLENTY);
         left = query.to < 0 ? site.pages : site.full;
+        dry = 0;
         load();
     }
 
@@ -300,8 +306,11 @@ final class SiteLoader {
             Log.v(TAG, site + " tytuly:" + titles.substring(i, Math.min(titles.length(), i + 3000)));
         }
         if (newest) now.turnNewest(all, perStream); else now.turn(all, prices, site.cap);
+        dry = good.isEmpty() ? dry + 1 : 0;
+        if (hunting && dry >= 2 && now.restarted()) now.end = true;
         end = next() == null;
         left--;
+        if (hunting && dry >= 6) left = 0; // dalej tylko na zyczenie
         if (!end && matched < target && left > 0) {
             final int mine = ++run;
             set(State.LOADING);

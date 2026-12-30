@@ -32,7 +32,8 @@ final class Deals {
             "przycisk", "stojak", "podstawk", "pad", "kontroler", "glosnik", "kamer", "aparat", "torb", "plecak", "nakladk", "oslon",
             "filtr", "worki", "szczotk", "czesci", "czesc", "backplate", "riser", "sluchawk"};
     private static final String[] SERVICES = {"skup", "kupie", "napraw", "serwis", "wymian", "wynaj", "wypozycz", "uslug", "zamieni", "odblokow"};
-    private static final Pattern ONLY = Pattern.compile("(puste|samo|sam|sama|tylko)\\s+(pudelk|opakowan|karton|obudow|etui|plyt)|pudelko po|box only|empty box|atrapa|makieta|replika|podrobka"),
+    private static final Pattern ONLY = Pattern.compile("(puste|samo|sam|sama|tylko)\\s+(pudelk|opakowan|karton|obudow|etui|plyt)|pudelko po|box only|empty box|atrapa|makieta|replika|podrobka"
+                    + "|bez\\s+(pamieci |kosci )?(ram|dysku|matrycy|ekranu|procesora|plyty|karty)|\\b0\\s?gb|barebone|icloud|simlock|zablokowan|blokad|(?<!bez )\\bwad[ay]\\b"),
             FOR = Pattern.compile("do|dla|for|pod|fur|pour|per|na"),
             JOIN = Pattern.compile("\\+|z|ze|i|oraz|plus|w|and|with|gratis|komplet|zestaw|dodatkowo|&"),
             VARIANT = Pattern.compile("pro|max|mini|ultra|lite|oled|air|fe"),

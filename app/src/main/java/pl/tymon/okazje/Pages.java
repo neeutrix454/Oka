@@ -54,6 +54,9 @@ final class Pages {
         }
     }
 
+    /** Lista zaczela sie juz od nowa z wyzsza cena. */
+    boolean restarted() { return again; }
+
     /** Po stronie ulozonej od najnowszych: bez przesuwania ceny. */
     void turnNewest(List<String> ids, int last) {
         boolean fresh = false;

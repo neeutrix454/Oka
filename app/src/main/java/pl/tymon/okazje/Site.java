@@ -5,7 +5,7 @@ import java.net.URLEncoder;
 
 /** Trzy serwisy i adresy ich zwyklych stron wynikow: od najnizszej ceny albo od najnowszych. */
 enum Site {
-    OLX("OLX", 0xFF00A49F, 10, 3, 24, 60, 1_500, 5) {
+    OLX("OLX", 0xFF00A49F, 10, 3, 24, 60, 1_500, 4) {
         @Override String url(Query q, int page, boolean newest) {
             String slug = q.text.replaceAll("[^\\p{L}\\p{N}.+]+", "-").replaceAll("^-+|-+$", "");
             StringBuilder s = new StringBuilder("https://www.olx.pl/").append(q.category.olx).append('/');
