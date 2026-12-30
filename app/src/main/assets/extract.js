@@ -189,37 +189,60 @@
   }
 
   function allegro() {
-    document.querySelectorAll('article').forEach(function (card) {
-      var h = card.querySelector('h2'), a = h && (h.querySelector('a[href]') || card.querySelector('a[href]'));
-      if (!a) return;
-      var u = new URL(a.href), m = null;
-      // Reklamy maja adres oferty schowany w przekierowaniu.
-      if (u.pathname === '/events/clicks' && u.searchParams.get('redirect')) u = new URL(u.searchParams.get('redirect'), location.href);
-      if (/(^|\.)allegrolokalnie\.pl$/.test(u.hostname)) { cards++; typed++; skipped.push(u.pathname); return; } // te czyta osobny serwis
-      if (!/(^|\.)allegro\.pl$/.test(u.hostname)) return;
-      m = u.searchParams.get('offerId') || (/\/oferta\/(?:.*-)?(\d{6,})$/.exec(u.pathname) || [])[1];
-      if (!m || seen[m]) return;
-      cards++; typed++;
-      var body = raw(card), price = null;
-      // Cena to pierwszy element z sama kwota: "1399,49 zl z dostawa" i "277,80 zl x 5" to juz cos innego.
-      [].some.call(card.querySelectorAll('p, span, div'), function (e) {
-        if (e.closest('s, del, h2, button')) return false;
+    // Numer oferty z adresu; reklamy maja go w przekierowaniu.
+    function offer(a) {
+      var u;
+      try {
+        u = new URL(a.href);
+        if (u.pathname === '/events/clicks' && u.searchParams.get('redirect')) u = new URL(u.searchParams.get('redirect'), location.href);
+      } catch (e) { return ''; }
+      if (/(^|\.)allegrolokalnie\.pl$/.test(u.hostname)) return /\/oferta\//.test(u.pathname) ? 'lokalnie' + u.pathname : '';
+      if (!/(^|\.)allegro\.pl$/.test(u.hostname)) return '';
+      return u.searchParams.get('offerId') || (/\/oferta\/(?:.*-)?(\d{6,})$/.exec(u.pathname) || [])[1] || '';
+    }
+    // Cena to pierwszy element z sama kwota: "1399,49 zl z dostawa" i "277,80 zl x 5" to juz cos innego.
+    function cost(card) {
+      var price = null;
+      [].some.call(card.querySelectorAll('p, span, div, b, strong'), function (e) {
+        if (e.closest('s, del, h2, h3, button')) return false;
         var t = (e.textContent || '').replace(/\s+/g, ' ').trim();
         if (!/^(?:cena:?\s*)?\d[\d \u00a0\u202f.,]*zł$/i.test(t)) return false;
         price = amounts(t)[0];
         return true;
       });
-      if (price == null) { skipped.push(m); return; }
-      var full = /(\d[\d \u00a0\u202f.,]*zł)\s*z\s+dostawą/i.exec(body), cond = '';
+      return price;
+    }
+    var root = document.querySelector('main') || document.body;
+    if (/\(\s*0 ofert\s*\)/.test(raw(root).slice(0, 3000))) return; // nizej sa juz tylko podpowiedzi
+    root.querySelectorAll('a[href]').forEach(function (a) {
+      var id = offer(a);
+      if (!id || seen[id]) return;
+      // Karta: "article", a gdy go nie ma, najwiekszy element, ktory opisuje tylko te oferte.
+      var card = a.closest('article');
+      if (!card) {
+        card = a;
+        for (var el = a.parentElement; el && el !== root; el = el.parentElement) {
+          var other = [].some.call(el.querySelectorAll('a[href]'), function (x) { var o = offer(x); return o && o !== id; });
+          if (other) break;
+          card = el;
+        }
+      }
+      if (id.indexOf('lokalnie') === 0) { seen[id] = true; cards++; typed++; skipped.push(id); return; } // te czyta osobny serwis
+      var h = card.querySelector('h2, h3'), name = h ? text(h) : '';
+      if (!name) card.querySelectorAll('a[href]').forEach(function (x) { var t = text(x); if (offer(x) === id && t.length > name.length && !/zł/.test(t)) name = t; });
+      if (!name) { var pic = card.querySelector('img[alt]'); name = pic ? pic.alt.trim() : ''; }
+      var price = cost(card);
+      if (!name) return; // link do tej samej oferty poza jej karta
+      cards++; typed++;
+      if (price == null) { seen[id] = true; skipped.push(id); return; }
+      var body = raw(card), full = /(\d[\d \u00a0\u202f.,]*zł)\s*z\s+dostawą/i.exec(body), cond = '';
       [].forEach.call(card.querySelectorAll('dt'), function (d) {
         if (/^\s*stan:?\s*$/i.test(d.textContent) && d.nextElementSibling) cond = text(d.nextElementSibling);
       });
       if (!cond) cond = (/(?:^|\n)\s*Stan:?\s*([^\n]+)/i.exec(body) || [])[1] || 'Nowe'; // przy nowych Allegro nie pisze stanu
-      add({ id: m, url: 'https://allegro.pl/oferta/' + m, title: text(h), match: text(h), price: price, total: null,
+      add({ id: id, url: 'https://allegro.pl/oferta/' + id, title: name, match: name, price: price, total: null,
         place: full ? full[1].replace(/\s+/g, ' ').trim() + ' z dostawą' : '', cond: cond.trim(), img: image(card) });
     });
-    // Nic nie pasuje: strona pokazuje wtedy podpowiedzi, ktorych nie chcemy.
-    if (/\(0 ofert\)/.test(raw(document.querySelector('main') || document.body).slice(0, 3000))) { offers = []; cards = 0; }
   }
 
   if (/olx\.pl$/.test(host)) olx();

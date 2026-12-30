@@ -34,7 +34,7 @@ final class Deals {
             // Vinted pokazuje tez ogloszenia z innych krajow.
             "display", "digitizer", "housing", "motherboard", "mount", "lens", "battery", "charger", "bundle", "maskic", "huse", "husa", "carcas",
             "cutie", "cutii", "kryt", "obal", "skarm", "skal", "hoes", "coque", "hulle", "schutz", "funda", "custodia", "tokok", "acumulator",
-            "akkumul", "akku", "baterij", "baterk", "programator", "port", "zakladni", "deska", "incarcator", "nabijeck", "toltő", "tolto", "ekranas"};
+            "akkumul", "akku", "baterij", "baterk", "programator", "port", "napaja", "manual", "instruction", "leiras", "alimentat", "netzteil", "zakladni", "deska", "incarcator", "nabijeck", "toltő", "tolto", "ekranas"};
     private static final String[] SERVICES = {"skup", "kupie", "napraw", "serwis", "wymian", "wynaj", "wypozycz", "uslug", "zamieni", "odblokow", "zamian", "vymen"},
             AFTER = {"wymian", "napraw", "serwis"};
     private static final Pattern ONLY = Pattern.compile("(puste|samo|sam|sama|tylko)\\s+(pudelk|opakowan|karton|obudow|etui|plyt)|pudelko po|box only|empty box|atrapa|makieta|replika|podrobka"),

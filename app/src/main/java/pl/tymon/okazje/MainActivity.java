@@ -260,6 +260,14 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
 
         status = label(14, R.color.muted);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        status.setMinHeight(dp(32));
+        // Komunikat o potwierdzeniu od razu otwiera strone, na ktorej trzeba je zrobic.
+        status.setOnClickListener(v -> {
+            for (Site s : Site.values()) if (enabled(s) && loaders.get(s).state == SiteLoader.State.CHECK && loaders.get(s).asks) {
+                openCheck(loaders.get(s));
+                return;
+            }
+        });
         box.addView(status, margin(new LinearLayout.LayoutParams(-1, -2), 0, 8));
 
         usualButton = button("", false);
@@ -285,6 +293,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         watch.addView(alertsButton, margin(new LinearLayout.LayoutParams(-2, dp(48)), 8, 0));
         box.addView(watch, margin(new LinearLayout.LayoutParams(-1, -2), 0, 10));
         box.addView(brokenButton, margin(new LinearLayout.LayoutParams(-2, dp(48)), 0, 0));
+        ((LinearLayout.LayoutParams) brokenButton.getLayoutParams()).bottomMargin = dp(10);
         return box;
     }
 
@@ -613,7 +622,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
                 case CHECK:
                     if (l.asks) {
                         name += " – potwierdź";
-                        problem = l.site.label + " prosi o potwierdzenie, że jesteś człowiekiem. Dotknij jego nazwy powyżej i zrób to na stronie, a szukanie ruszy dalej.";
+                        problem = l.site.label + " prosi o potwierdzenie, że jesteś człowiekiem. Dotknij tutaj i zrób to na stronie, a szukanie ruszy dalej.";
                     } else if (l.failed < 2) {
                         name += " – ponów";
                         problem = l.site.label + ": strona się nie wczytała. Dotknij jego nazwy powyżej, żeby spróbować jeszcze raz.";

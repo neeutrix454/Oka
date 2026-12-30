@@ -28,7 +28,7 @@ final class Consoles {
             + "|przycisk\\w*|tasm\\w*|modul\\w*|czesc|czesci|figurk\\w*|koszulk\\w*|kubek|plakat\\w*|ksiazk\\w*|czasopism\\w*|move|vr|gogle"
             + "|mikrofon\\w*|klawiatur\\w*|myszk\\w*|mata|gitara|kinect|amiibo|cartridge\\w*|kartridz\\w*|kontrolk\\w*|anten\\w*|nogic\\w*|postolj\\w*|vetrak\\w*|sticker\\w*|decal\\w*|wrap|aerial\\w*|flex|ribbon|sensor\\w*|listwa"
             // Vinted pokazuje tez oferty z zagranicy.
-            + "|napajalnik\\w*|power|supply|sursa|shell|faceplate\\w*|cover\\w*|dangtel\\w*|djelovi|parts|piese|charger|charging|fan|fans"
+            + "|napaja\\w*|manual\\w*|instruction\\w*|leiras|papirok|alimentat\\w*|netzteil|power|supply|sursa|shell|faceplate\\w*|cover\\w*|dangtel\\w*|djelovi|parts|piese|charger|charging|fan|fans"
             + "|ventil\\w*|jatek\\w*|zaidim\\w*|controler\\w*|kontroll\\w*|control|gog|box|kartong\\w*|stand|stojan\\w*|remote|headphone\\w*"
             + "|cable|spil|spill|peli|pelit|jogo|jogos|joc|jocuri|igra|igre|igric\\w*|ohjain\\w*|mando|comando|disc|disk|cd|dvd|bluray|videogame\\w*"
             + "|pokryw\\w*|klapk\\w*|chlodnic\\w*|radiator\\w*|nozki|wifi|akumulator\\w*|bateri\\w*|pasta|capac|autocolant|adapt\\w*"

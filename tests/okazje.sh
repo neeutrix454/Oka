@@ -21,9 +21,9 @@ for a1 in "$@"; do IFS="|" read -r co tryb ukryj <<< "$a1"
   for i in $(seq 40); do sleep 12; a=$(adb logcat -d -s Okazje:D | grep -c "strona"); [ "$a" = "$b" ] && [ "$b" = "$c" ] && break; c=$b; b=$a; done
   pokaz "${n}_koniec"; napisy | iconv -c -t ascii//TRANSLIT | head -40
   adb shell input swipe 500 1900 500 500 400; sleep 3; pokaz "${n}_lista"; napisy | grep -E "zwykle|zł" | iconv -c -t ascii//TRANSLIT | head -24
-  if [ $n = 99 ]; then
-    adb shell input swipe 500 700 500 2100 300; sleep 2; napisy > /dev/null
-    adb shell input tap $(python3 tests/find.py "Zwykła cena"); sleep 2; pokaz "${n}_cena"; adb shell input keyevent BACK; sleep 1; adb shell input keyevent BACK; sleep 1
+  if [ $n = 1 ] && adb logcat -d -s Okazje:W | grep -q "ALLEGRO prosi"; then # sprawdzamy tylko, czy strona potwierdzenia sie otwiera
+    adb shell input swipe 500 700 500 2200 300; sleep 1; adb shell input swipe 500 700 500 2200 300; sleep 2; napisy > /dev/null
+    adb shell input tap $(python3 tests/find.py "Allegro prosi"); sleep 6; pokaz "${n}_potwierdz"; adb shell input keyevent BACK; sleep 2; pokaz "${n}_powrot"
   fi
   echo "== dziennik"; adb logcat -d -s Okazje:V | iconv -c -t ascii//TRANSLIT | cut -c1-3000
 done
