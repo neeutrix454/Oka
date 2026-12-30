@@ -1,6 +1,9 @@
 name: Zbuduj APK
 on:
   push:
+    paths-ignore:
+      - "sosnowiec/**"
+      - ".github/workflows/sosnowiec.yml"
   workflow_dispatch:
 permissions:
   contents: write
