@@ -364,10 +364,13 @@ function step(dt) {
 }
 function populateTitle(dt) { const s = { x: pl.x, z: pl.z }; pl.x = PLACE.patelnia.x + 60; pl.z = PLACE.patelnia.z; populate(dt); for (const c of cars) if (c.ai) aiCar(c, dt); stepTrams(dt); for (const p of [...peds]) stepPed(p, dt); pl.x = s.x; pl.z = s.z; }
 function frame(now) {
-  requestAnimationFrame(frame); let dt = Math.min(.05, (now - last) / 1000 || .016); last = now; if (G.paused) return; G.fps = lerp(G.fps, 1 / Math.max(dt, .001), .05);
+  requestAnimationFrame(frame); const real = Math.min(.5, (now - last) / 1000 || .016); last = now; if (G.paused) return; G.fps = lerp(G.fps, 1 / Math.max(real, .001), Math.min(.5, real * 3));
   // gdy telefon nie nadaza, zmniejszamy rozdzielczosc, a gdy ma zapas, wracamy
-  if (G.auto !== false) { if (G.fps < 40) { slow += dt; if (slow > 1.2) { E3.scale = Math.max(.55, E3.scale * .86); slow = 0; if (E3.scale < .7 && G.fps < 27) E3.shadows = false; } } else slow = 0; if (G.fps > 56) { fastT += dt; if (fastT > 6 && E3.scale < G.maxScale) { E3.scale = Math.min(G.maxScale, E3.scale * 1.1); fastT = 0; } } else fastT = 0; }
-  PAD.poll(); step(dt); stepFx(dt); IN.once = {}; daylight(); stepCam(dt); drawAll(); E3.render(cam.eye, cam.at, cam.fov, G.t); sounds(); UI.tick(dt);
+  if (G.auto !== false && G.t > 1) { if (G.fps < 40) { slow += real; if (slow > .9) { E3.scale = Math.max(.55, E3.scale * (G.fps < 24 ? .72 : .86)); slow = 0; if (E3.scale < .7 && G.fps < 27) E3.shadows = false; } } else slow = 0; if (G.fps > 56) { fastT += real; if (fastT > 6 && E3.scale < G.maxScale) { E3.scale = Math.min(G.maxScale, E3.scale * 1.1); fastT = 0; } } else fastT = 0; }
+  // przy malej liczbie klatek liczymy kilka krokow, zeby gra nie zwalniala
+  const T = Math.min(.17, real), n = Math.ceil(T / .034), dt = T / n;
+  PAD.poll(); for (let k = 1; k < n; k++) { step(dt); stepFx(dt); IN.once = {}; stepCam(dt); }
+  step(dt); stepFx(dt); IN.once = {}; daylight(); stepCam(dt); drawAll(); E3.render(cam.eye, cam.at, cam.fov, G.t); sounds(); UI.tick(T);
 }
 function sounds() {
   const c = pl.car, on = c && !c.wreck && G.mode === 'play'; SND.engine(!!on, on ? clamp(Math.abs(c.sp) % 12 / 12 * .5 + Math.abs(c.sp) / c.s.max * .55 + c.thr * .12, 0, 1.2) : 0, on ? clamp((c.slip - 3.5) / 8, 0, 1) : 0); let s = 0; for (const o of cars) if (o.cop && !o.wreck) s = Math.max(s, 1 - dist(o, pl) / 110); SND.siren(G.mode === 'play' ? Math.max(0, s) : 0); SND.horn(on && IN.horn && c.type !== 'policja'); if (on && IN.horn && c.type === 'policja') SND.siren(1); SND.music(on || G.mode === 'title'); if (on && IN.horn) scareHorn();
