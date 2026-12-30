@@ -37,8 +37,8 @@ final class Deals {
             "akkumul", "akku", "baterij", "baterk", "programator", "port", "zakladni", "deska", "incarcator", "nabijeck", "toltő", "tolto", "ekranas"};
     private static final String[] SERVICES = {"skup", "kupie", "napraw", "serwis", "wymian", "wynaj", "wypozycz", "uslug", "zamieni", "odblokow", "zamian", "vymen"},
             AFTER = {"wymian", "napraw", "serwis"};
-    private static final Pattern ONLY = Pattern.compile("(puste|samo|sam|sama|tylko)\\s+(pudelk|opakowan|karton|obudow|etui|plyt)|pudelko po|box only|empty box|atrapa|makieta|replika|podrobka"
-                    + "|bez\\s+(pamieci |kosci )?(ram|dysku|matrycy|ekranu|procesora|plyty|karty)|\\b0\\s?gb|barebone|icloud|simlock|zablokowan|blokad|(?<!bez )(?<!nie )(pekni|zbit|rozbit|stluczon)|\\bpiese\\b|dezmembr|\\b(pieces|ricambi)\\b|(?<!bez )\\bwad[ay]\\b"),
+    private static final Pattern ONLY = Pattern.compile("(puste|samo|sam|sama|tylko)\\s+(pudelk|opakowan|karton|obudow|etui|plyt)|pudelko po|box only|empty box|atrapa|makieta|replika|podrobka"),
+            DAMAGED = Pattern.compile("bez\\s+(pamieci |kosci )?(ram|dysku|matrycy|ekranu|procesora|plyty|karty)|\\b0\\s?gb|barebone|icloud|simlock|zablokowan|blokad|(?<!bez )(?<!nie )(pekni|zbit|rozbit|stluczon)|\\bpiese\\b|dezmembr|\\b(pieces|ricambi)\\b|(?<!bez )\\bwad[ay]\\b"),
             FOR = Pattern.compile("do|dla|for|pod|fur|pour|per|na|za|til|pentru|pre|pro|voor"),
             JOIN = Pattern.compile("\\+|z|ze|i|oraz|plus|w|and|with|gratis|komplet|zestaw|dodatkowo|&"),
             VARIANT = Pattern.compile("pro|max|mini|ultra|lite|oled|air|fe"),
@@ -47,58 +47,126 @@ final class Deals {
             GLUED = Pattern.compile("([a-z]*\\d+)(ti|super|s|e|xt|x|k|kf|f|xl|mini|promax|pro|plus|ultra)"),
             SIZE = Pattern.compile("(?<![\\p{L}\\d])(\\d{1,4})\\s*(gb|tb)(?!\\p{L})");
 
-    /** Zwykla cena i zakres, w ktorym miesci sie srodkowa polowa ofert (grosze). */
+    private static final int USED = 0, NEW = 1, BROKEN = 2;
+
+    /** Ceny rzeczy w jednym stanie: uzywane porownujemy z uzywanymi, nowe z nowymi, uszkodzone z uszkodzonymi. */
+    private final class Side {
+        final int count;
+        final long usual, low, high;
+        final Map<String, Long> groups = new HashMap<>();
+
+        Side(List<Offer> good) {
+            count = good.size();
+            Map<String, List<Offer>> by = new HashMap<>();
+            for (Offer o : good) {
+                String v = variant(o.title), s = v + "|" + size(o.title);
+                by.computeIfAbsent(v, k -> new ArrayList<>()).add(o);
+                if (!s.endsWith("|0")) by.computeIfAbsent(s, k -> new ArrayList<>()).add(o);
+            }
+            for (Map.Entry<String, List<Offer>> e : by.entrySet()) {
+                if (e.getValue().size() >= GROUP) groups.put(e.getKey(), at(prices(e.getValue()), 50));
+            }
+            List<Long> main = prices(groups.containsKey("") ? by.get("") : good);
+            usual = at(main, 50);
+            low = at(main, 25);
+            high = at(main, 75);
+        }
+
+        long reference(String title) {
+            String v = variant(title);
+            Long same = groups.get(v + "|" + size(title));
+            if (same == null) same = groups.get(v);
+            if (same != null) return same;
+            return v.isEmpty() ? usual : 0; // rzadka odmiana: lepiej nie zgadywac
+        }
+
+        /** Im bardziej zblizone sa zwykle ceny, tym mniej wiarygodna jest oferta bardzo od nich odlegla. */
+        int floor() { return usual <= 0 ? FLOOR : (int) Math.max(FLOOR, Math.min(50, 55 * low / usual)); }
+
+        long cheapest() {
+            long m = usual;
+            for (long g : groups.values()) m = Math.min(m, g);
+            return m * floor() / 100;
+        }
+
+        long dearest() {
+            long m = usual;
+            for (long g : groups.values()) m = Math.max(m, g);
+            return m * (100 - GOOD) / 100;
+        }
+    }
+
+    /** Zwykla cena i zakres, w ktorym miesci sie srodkowa polowa ofert (grosze); uzywane, a gdy ich brak, wszystkie. */
     final long usual, low, high;
     /** Z ilu ofert liczone. */
     final int count;
     private final Query query;
     private final Set<String> asked;
-    private final Map<String, Long> groups = new HashMap<>();
     /** Cena podana recznie; 0 = liczona. */
     private final long own;
+    private final Side main;
+    /** null, gdy za malo takich ofert. */
+    private final Side fresh, broken;
 
     Deals(Query query, List<Offer> sample, long own) {
         this.query = query;
         this.own = own;
         asked = new HashSet<>(tokens(query.text));
-        List<Offer> good = new ArrayList<>();
+        List<Offer> good = new ArrayList<>(), bad = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (Offer o : sample) {
             // To samo ogloszenie wystawione kilka razy liczy sie raz.
-            if (o.price > 0 && !isExtra(o.title, query.text) && seen.add(Query.norm(o.title) + o.price)) good.add(o);
+            if (o.price > 0 && !junk(o) && seen.add(Query.norm(o.title) + o.price)) (state(o) == BROKEN ? bad : good).add(o);
         }
         long floor = split(prices(good));
         good.removeIf(o -> o.price < floor);
-        count = good.size();
-        Map<String, List<Offer>> by = new HashMap<>();
-        for (Offer o : good) {
-            String v = variant(o.title), s = v + "|" + size(o.title);
-            by.computeIfAbsent(v, k -> new ArrayList<>()).add(o);
-            if (!s.endsWith("|0")) by.computeIfAbsent(s, k -> new ArrayList<>()).add(o);
-        }
-        for (Map.Entry<String, List<Offer>> e : by.entrySet()) {
-            if (e.getValue().size() >= GROUP) groups.put(e.getKey(), at(prices(e.getValue()), 50));
-        }
-        List<Long> main = prices(groups.containsKey("") ? by.get("") : good);
-        usual = own > 0 ? own : at(main, 50);
-        low = at(main, 25);
-        high = at(main, 75);
+        List<Offer> used = new ArrayList<>(), unused = new ArrayList<>();
+        for (Offer o : good) (state(o) == NEW ? unused : used).add(o);
+        main = new Side(used.size() >= ENOUGH ? used : good);
+        Side f = new Side(unused), b = new Side(bad);
+        // "Nowe" tansze niz uzywane to zwykle akcesoria, ktorych nie poznalismy po nazwie.
+        fresh = unused.size() >= ENOUGH && f.usual >= main.usual * 7 / 10 ? f : null;
+        broken = bad.size() >= GROUP ? b : null;
+        count = main.count;
+        usual = own > 0 ? own : main.usual;
+        low = main.low;
+        high = main.high;
     }
+
+    /** Stan oferty; na Vinted "nowy" to tez rzecz z drugiej reki. */
+    private static int state(Offer o) {
+        if (Query.isBroken(o) || DAMAGED.matcher(Query.norm(o.title)).find()) return BROKEN;
+        return o.site != Site.VINTED && Query.plain(o.condition).startsWith("now") ? NEW : USED;
+    }
+
+    static boolean isBroken(Offer o) { return state(o) == BROKEN; }
+
+    boolean isNew(Offer o) { return own <= 0 && fresh != null && state(o) == NEW; }
+
+    /** Uszkodzone porownane ze sprawnymi, bo uszkodzonych jest za malo. */
+    boolean againstWorking(Offer o) { return isBroken(o) && (own > 0 || broken == null); }
+
+    private boolean junk(Offer o) {
+        return isExtra(o.title, query.text, !query.hideBroken);
+    }
+
+    /** Czesc, pudelko albo niekompletny sprzet, o ktory nikt nie prosil. */
+    boolean hides(Offer o) { return junk(o); }
 
     boolean ready() { return own > 0 || count >= ENOUGH; }
 
     /** Ceny sa tak rozne, ze pod ta nazwa kryja sie rozne rzeczy. */
     boolean mixed() { return own <= 0 && low > 0 && high > low * 3; }
 
+    private Side side(Offer o) {
+        int s = state(o);
+        return s == BROKEN && broken != null ? broken : s == NEW && fresh != null ? fresh : main;
+    }
+
     /** Zwykla cena takiej samej rzeczy; 0, gdy nie wiadomo. */
     long reference(Offer o) {
         if (own > 0) return own;
-        if (count < ENOUGH) return 0;
-        String v = variant(o.title);
-        Long same = groups.get(v + "|" + size(o.title));
-        if (same == null) same = groups.get(v);
-        if (same != null) return same;
-        return v.isEmpty() ? usual : 0; // rzadka odmiana: lepiej nie zgadywac
+        return count < ENOUGH ? 0 : side(o).reference(o.title);
     }
 
     /** O ile procent taniej niz zwykle; ujemne = drozej, 0 takze wtedy, gdy nie wiadomo. */
@@ -108,38 +176,39 @@ final class Deals {
     }
 
     /** Za tanio, zeby to byla ta rzecz. */
-    boolean suspicious(Offer o) { return percent(o) > 100 - floor(); }
-
-    /** Im bardziej zblizone sa zwykle ceny, tym mniej wiarygodna jest oferta bardzo od nich odlegla. */
-    private int floor() {
-        return own > 0 || usual <= 0 ? FLOOR : (int) Math.max(FLOOR, Math.min(50, 55 * low / usual));
+    boolean suspicious(Offer o) {
+        int floor = againstWorking(o) ? 10 : own > 0 ? FLOOR : side(o).floor();
+        return percent(o) > 100 - floor;
     }
 
     boolean isDeal(Offer o) {
-        return percent(o) >= GOOD && !suspicious(o) && !isExtra(o.title, query.text);
+        // Uszkodzone obok sprawnych to okazja dopiero za najwyzej polowe ceny.
+        return percent(o) >= (againstWorking(o) ? 50 : GOOD) && !suspicious(o) && !junk(o);
     }
 
     /** Przedzial cen (zlotowki), w ktorym w ogole moga byc okazje. */
     int from() {
-        long m = usual;
-        if (own <= 0) for (long g : groups.values()) m = Math.min(m, g);
-        return (int) (m * floor() / 10_000);
+        long m = own > 0 ? own * FLOOR / 100 : main.cheapest();
+        if (!query.hideBroken) m = Math.min(m, own > 0 || broken == null ? usual / 10 : broken.cheapest());
+        return (int) (m / 100);
     }
 
     int to() {
-        long m = usual;
-        if (own <= 0) for (long g : groups.values()) m = Math.max(m, g);
-        return (int) Math.max(1, m * (100 - GOOD) / 10_000);
+        long m = own > 0 ? own * (100 - GOOD) / 100 : main.dearest();
+        if (own <= 0 && fresh != null) m = Math.max(m, fresh.dearest());
+        return (int) Math.max(1, m / 100);
     }
 
     // ---------- czytanie tytulu ----------
 
     /** Czesc, dodatek albo usluga zamiast samej rzeczy, np. "Bateria do ThinkPad T480". */
-    static boolean isExtra(String title, String asked) {
+    static boolean isExtra(String title, String asked) { return isExtra(title, asked, false); }
+
+    static boolean isExtra(String title, String asked, boolean damagedToo) {
         String plain = Query.norm(title);
         List<String> want = tokens(asked), t = tokens(title);
         for (String w : want) for (String e : EXTRAS) if (w.startsWith(e)) return false; // ktos szuka wlasnie czesci
-        if (ONLY.matcher(plain).find()) return true;
+        if (ONLY.matcher(plain).find() || !damagedToo && DAMAGED.matcher(plain).find()) return true;
         int first = -1, last = -1;
         for (int i = 0; i < t.size(); i++) if (names(t.get(i), want)) {
             if (first < 0) first = i;

@@ -80,6 +80,46 @@ public class DealsTest {
         assertEquals("s", new Deals(q("thinkpad t480"), s, 0).variant("Lenovo ThinkPad T480s"));
     }
 
+    private static Offer with(Site site, String title, String cond, int zl) {
+        return new Offer(site, "" + next++, "https://x", title, title, "", cond, "", zl * 100L, 0);
+    }
+
+    @Test public void stanOsobno() {
+        List<Offer> s = many("Konsola PlayStation 2 Slim", 180, 200, 210, 220, 230, 250);
+        for (int z : new int[]{400, 420, 440, 450, 460, 500}) s.add(with(Site.ALLEGRO, "Konsola PlayStation 2 Slim", "Nowe", z));
+        Offer broken = with(Site.ALLEGRO, "Konsola Sony PlayStation 2 Slim", "Uszkodzony", 79);
+        Deals d = new Deals(q("playstation 2 slim"), s, 0);
+        assertEquals("nowe nie podnosza zwyklej ceny uzywanych", 21500, d.usual);
+        assertEquals(44500, d.reference(with(Site.ALLEGRO, "PlayStation 2 Slim", "Nowe", 1)));
+        assertTrue(d.isDeal(with(Site.ALLEGRO, "PlayStation 2 Slim", "Nowe", 330)));
+        assertFalse(d.isDeal(with(Site.OLX, "PlayStation 2 Slim", "Używane", 330)));
+        // Uszkodzone, gdy ktos chce je widziec.
+        Query all = new Query(Category.ALL, "playstation 2 slim", -1, -1, "", true, false, true);
+        d = new Deals(all, s, 0);
+        assertTrue(all.accepts(broken) && d.isDeal(broken) && d.againstWorking(broken));
+        assertFalse(d.isDeal(with(Site.OLX, "PlayStation 2 Slim", "Uszkodzone", 150)));
+        assertTrue(d.from() < 79);
+        for (int z : new int[]{90, 100, 110, 120, 130}) s.add(with(Site.OLX, "PlayStation 2 Slim uszkodzona", "Uszkodzone", z));
+        d = new Deals(all, s, 0);
+        assertFalse(d.againstWorking(broken));
+        assertEquals(11000, d.reference(broken));
+        assertEquals(28, d.percent(broken));
+        assertEquals(21500, d.usual);
+        assertTrue(d.isDeal(broken));
+    }
+
+    @Test public void adresAllegro() {
+        Query q = new Query(Category.LAPTOPS, "thinkpad t480", 300, 900, "", true, true, true);
+        assertEquals("https://allegro.pl/kategoria/laptopy-491?order=p&offerTypeBuyNow=1&string=thinkpad%20t480&stan=nowe&stan=u%C5%BCywane&price_from=300&price_to=900&p=2", Site.ALLEGRO.url(q, 2, false));
+        q = new Query(Category.ALL, "rower", -1, -1, "", true, false, true);
+        assertEquals("https://allegro.pl/listing?order=n&offerTypeBuyNow=1&string=rower", Site.ALLEGRO.url(q, 1, true));
+        q = new Query(Category.CONSOLES, "playstation 2 slim", -1, -1, "", true, false, true);
+        assertEquals("https://allegro.pl/kategoria/sony-playstation-2-ps2-122275?order=p&offerTypeBuyNow=1&string=slim%20konsola", Site.ALLEGRO.url(q, 1, false));
+        assertEquals("https://allegro.pl/listing?order=p&offerTypeBuyNow=1&string=fender", Site.ALLEGRO.url(new Query(Category.GUITARS, "fender", -1, -1, "", true, false, true), 1, false));
+        assertEquals("https://allegro.pl/kategoria/elektronika?order=p&offerTypeBuyNow=1&string=x1", Site.ALLEGRO.url(new Query(Category.ELECTRONICS, "x1", -1, -1, "", true, false, true), 1, false));
+        assertEquals(1, new Query(Category.CONSOLES, "ps2", -1, -1, "", true, true, true).variants(Site.ALLEGRO).size());
+    }
+
     @Test public void maloOfertIWlasnaCena() {
         Deals d = new Deals(q("commodore amiga 1200"), many("Commodore Amiga 1200", 1500, 1600, 1700), 0);
         assertFalse(d.ready());

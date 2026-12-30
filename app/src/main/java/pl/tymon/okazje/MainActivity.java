@@ -92,7 +92,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
     /** Zwykla cena podana recznie (zl) i nazwa, ktorej dotyczy. */
     private int own;
     private String ownFor = "";
-    private TextView allChip, dealsChip, usualButton;
+    private TextView allChip, dealsChip, usualButton, brokenButton;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -269,6 +269,11 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         box.addView(usualButton, margin(new LinearLayout.LayoutParams(-2, dp(48)), 0, 8));
         paintMode();
 
+        brokenButton = button("Pokaż też uszkodzone", false);
+        brokenButton.setTextSize(15);
+        brokenButton.setVisibility(View.GONE);
+        brokenButton.setOnClickListener(v -> optionChips.get("hideBroken").performClick());
+
         LinearLayout watch = row();
         TextView add = button("Powiadom o nowych", false);
         add.setTextSize(15);
@@ -279,6 +284,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         watch.addView(add, new LinearLayout.LayoutParams(-2, dp(48)));
         watch.addView(alertsButton, margin(new LinearLayout.LayoutParams(-2, dp(48)), 8, 0));
         box.addView(watch, margin(new LinearLayout.LayoutParams(-1, -2), 0, 10));
+        box.addView(brokenButton, margin(new LinearLayout.LayoutParams(-2, dp(48)), 0, 0));
         return box;
     }
 
@@ -439,7 +445,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         offers.clear();
         Query q = query();
         if (deals != null) for (Offer o : pool) {
-            if (q.accepts(o) && (deals.ready() ? deals.isDeal(o) : !Deals.isExtra(o.title, q.text))) offers.add(o);
+            if (q.accepts(o) && (deals.ready() ? deals.isDeal(o) : !deals.hides(o))) offers.add(o);
         }
         sort();
     }
@@ -651,6 +657,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         int count = Alerts.all(this).size();
         alertsButton.setText("Alerty (" + count + ")");
         alertsButton.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
+        brokenButton.setVisibility(searched && on("hideBroken", true) ? View.VISIBLE : View.GONE);
         boolean usual = dealMode() && searched && deals != null;
         usualButton.setVisibility(usual ? View.VISIBLE : View.GONE);
         if (usual) usualButton.setText(!deals.ready() ? "Wpisz zwykłą cenę" : (own > 0 ? "Twoja zwykła cena: " : "Zwykła cena: ok. ")
@@ -929,9 +936,12 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
             int percent = dealMode() && deals != null ? deals.percent(o) : 0;
             r.deal.setVisibility(percent >= Deals.GOOD ? View.VISIBLE : View.GONE);
             if (percent >= Deals.GOOD) {
-                boolean odd = percent >= 45;
+                boolean bad = Deals.isBroken(o), odd = percent >= 45 || bad;
                 r.deal.setTextColor(getColor(odd ? R.color.warn : R.color.accent));
-                r.deal.setText((percent >= Deals.GREAT ? "Duża okazja: " : "") + "−" + percent + "%, zwykle ok. " + Offer.money(deals.reference(o) / 100 * 100)
+                String usually = Offer.money(deals.reference(o) / 100 * 100);
+                r.deal.setText(bad && deals.againstWorking(o) ? "Uszkodzone. Sprawne zwykle ok. " + usually
+                        : bad ? "Uszkodzone: −" + percent + "%, uszkodzone zwykle ok. " + usually
+                        : (percent >= Deals.GREAT ? "Duża okazja: " : "") + "−" + percent + "%, " + (deals.isNew(o) ? "nowe zwykle ok. " : "zwykle ok. ") + usually
                         + (odd ? ". Bardzo tanio, sprawdź opis" : ""));
             }
             r.title.setText(o.title);

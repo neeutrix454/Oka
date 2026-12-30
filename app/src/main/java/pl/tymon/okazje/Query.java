@@ -49,10 +49,15 @@ final class Query {
         if (allWords) for (String w : words) if (!has(s, w)) return false;
         for (String w : skip) if (s.contains(stem(w))) return false;
         if (hideBroken) {
-            String b = (s + " " + plain(o.condition)).replace("nieuszkodz", "").replace("bez uszkodz", "");
-            for (String w : BROKEN) if (b.contains(w)) return false;
+            if (isBroken(o)) return false;
         }
         return true;
+    }
+
+    static boolean isBroken(Offer o) {
+        String b = (norm(o.match) + " " + plain(o.condition)).replace("nieuszkodz", "").replace("bez uszkodz", "");
+        for (String w : BROKEN) if (b.contains(w)) return true;
+        return false;
     }
 
     /** To samo szukanie z inna nazwa i cena "od": potrzebne tylko do adresu strony. */
@@ -74,9 +79,10 @@ final class Query {
     List<String> variants(Site site) {
         List<String> all = variants();
         if (site == Site.VINTED) return all.subList(0, 1); // Vinted sam laczy "PS4" z "PlayStation 4"
-        if (site == Site.LOKALNIE && consolesOnly && !Consoles.section(text).isEmpty()) return all.subList(0, 1); // jest osobny dzial
-        if (site != Site.LOKALNIE || !consolesOnly || text.isEmpty() || plain(text).contains("konsol")) return all;
-        // Na Allegro Lokalnie konsole i gry leza w jednym dziale: bez tego slowa to tysiace gier.
+        boolean allegro = site == Site.LOKALNIE || site == Site.ALLEGRO;
+        if (allegro && consolesOnly && !Consoles.section(text).isEmpty()) return all.subList(0, 1); // jest osobny dzial
+        if (!allegro || !consolesOnly || text.isEmpty() || plain(text).contains("konsol")) return all;
+        // Na Allegro konsole i gry leza w jednym dziale: bez tego slowa to tysiace gier.
         List<String> out = new ArrayList<>();
         for (String s : all) out.add(s + " konsola");
         return out;

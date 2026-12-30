@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Kategorie wspolne dla trzech serwisow: adres dzialu na OLX i Allegro Lokalnie oraz numery dzialow Vinted.
+ * Kategorie wspolne dla wszystkich serwisow: adres dzialu na OLX, dzial Allegro i Allegro Lokalnie oraz numery dzialow Vinted.
  * Nazwy stalych sa zapisywane w alertach, wiec nie nalezy ich zmieniac.
  */
 enum Category {

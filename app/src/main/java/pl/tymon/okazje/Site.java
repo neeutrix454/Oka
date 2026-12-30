@@ -3,7 +3,7 @@ package pl.tymon.okazje;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 
-/** Trzy serwisy i adresy ich zwyklych stron wynikow: od najnizszej ceny albo od najnowszych. */
+/** Cztery serwisy i adresy ich zwyklych stron wynikow: od najnizszej ceny albo od najnowszych. */
 enum Site {
     OLX("OLX", 0xFF00A49F, 10, 3, 24, 60, 1_500, 4) {
         @Override String url(Query q, int page, boolean newest) {
@@ -18,15 +18,26 @@ enum Site {
             return s.append("search%5Border%5D=").append(newest ? "created_at%3Adesc" : "filter_float_price%3Aasc").toString();
         }
     },
-    LOKALNIE("Allegro Lokalnie", 0xFFFF5A00, 5, 1, 50, 8, 4_000, 1) {
+    ALLEGRO("Allegro", 0xFFFF5A00, 2, 1, 80, 8, 3_500, 2) {
         @Override String url(Query q, int page, boolean newest) {
-            String path = q.category.lokalnie, what = q.text.isEmpty() ? q.category.word : q.text;
-            String own = q.consolesOnly ? Consoles.section(q.text) : "";
-            if (!own.isEmpty()) {
-                int bar = own.indexOf('|');
-                path = bar < 0 ? own : own.substring(0, bar);
-                what = (Consoles.extra(q.text) + (bar < 0 ? "" : " " + own.substring(bar + 1))).trim();
-            }
+            String[] a = allegro(q);
+            String last = a[0].substring(a[0].lastIndexOf('/') + 1), id = last.substring(last.lastIndexOf('-') + 1);
+            // Numery dzialow sa takie same jak na Allegro Lokalnie; nazwe przed numerem Allegro poprawia samo.
+            boolean number = id.matches("\\d+");
+            StringBuilder s = new StringBuilder("https://allegro.pl/").append(a[0].isEmpty() || !number && a[0].indexOf('/', 1) > 0 ? "listing" : "kategoria/" + last)
+                    .append(newest ? "?order=n" : "?order=p").append("&offerTypeBuyNow=1");
+            if (!a[1].isEmpty()) s.append("&string=").append(enc(a[1]));
+            // Bez tego Allegro pokazaloby przy produkcie tylko najtansza, czyli czesto uszkodzona sztuke.
+            if (q.hideBroken) s.append("&stan=nowe&stan=").append(enc("używane"));
+            if (q.from >= 0) s.append("&price_from=").append(q.from);
+            if (q.to >= 0) s.append("&price_to=").append(q.to);
+            if (page > 1) s.append("&p=").append(page);
+            return s.toString();
+        }
+    },
+    LOKALNIE("Allegro Lokalnie", 0xFFFFA05A, 5, 1, 50, 8, 4_000, 1) {
+        @Override String url(Query q, int page, boolean newest) {
+            String path = allegro(q)[0], what = allegro(q)[1];
             StringBuilder s = new StringBuilder("https://allegrolokalnie.pl/oferty").append(path);
             if (!what.isEmpty()) s.append("/q/").append(enc(what));
             s.append(newest ? "?sort=startingTime-desc" : "?sort=price-asc").append("&zrodlo=lokalnie");
@@ -77,6 +88,18 @@ enum Site {
         this.full = full;
         this.pause = pause;
         this.sample = sample;
+    }
+
+    /** Dzial i nazwa do wpisania na Allegro i Allegro Lokalnie. */
+    private static String[] allegro(Query q) {
+        String path = q.category.lokalnie, what = q.text.isEmpty() ? q.category.word : q.text;
+        String own = q.consolesOnly ? Consoles.section(q.text) : "";
+        if (!own.isEmpty()) {
+            int bar = own.indexOf('|');
+            path = bar < 0 ? own : own.substring(0, bar);
+            what = (Consoles.extra(q.text) + (bar < 0 ? "" : " " + own.substring(bar + 1))).trim();
+        }
+        return new String[]{path, what};
     }
 
     abstract String url(Query q, int page, boolean newest);

@@ -63,6 +63,18 @@ const plain = `<body><article><a href="/oferta/kurtka"><h3>Kurtka</h3></a><p>-12
   assert.deepEqual(r.offers.map(o => [o.id, o.price, o.cond, o.place]), [['rtx-3070', 1200, 'Używane', 'Kraków'], ['mysz', 49.9, 'Nowe', 'Kraków']]);
   r = await read('https://allegrolokalnie.pl/oferty/q/x', plain);
   assert.deepEqual(r.offers.map(o => [o.id, o.price]), [['kurtka', 35]]);
+  const alg = (href, title, price, state, extra = '') => `<li><article><div><a href="${href}"><img src="https://a.allegroimg.com/s180/${title.length}"></a><div><h2><a href="${href}">${title}</a></h2>
+   <span role="group">4,94 (2585)</span><div>${extra}<p><span>${price}<span>,90</span> <span>zł</span></span></p><p>90,39 zł z dostawą</p></div><p>Firma</p><div><span>277,80 zł x 5</span></div>${state ? `<dl><dt>Stan:</dt><dd>${state}</dd></dl>` : ''}<button>dodaj do koszyka</button></div></div></article></li>`;
+  r = await read('https://allegro.pl/kategoria/x-1?string=x', `<body><main><h1>slim</h1><span>(13 ofert)</span><ul>
+   ${alg('https://allegro.pl/events/clicks?a=1&redirect=https%3A%2F%2Fallegro.pl%2Foferta%2F13533001688%3Fbi_s%3Dads', 'Reklama', '1 389', 'Powystawowy', '<p>Sponsorowane</p>')}
+   ${alg('https://allegro.pl/produkt/konsola-821caf11-43c4?offerId=18109097255', 'Konsola PlayStation 2 Slim', '79', 'Uszkodzony', '<s>120,00 zł</s>')}
+   ${alg('/oferta/etui-slim-18109097256', 'Etui', '9', '')}${alg('https://allegrolokalnie.pl/oferta/ps2-mnv?rep=1', 'Z Lokalnie', '149', 'Używany')}</ul></main></body>`);
+  assert.deepEqual(r.offers.map(o => [o.id, o.title, o.price, o.cond, o.place]), [['13533001688', 'Reklama', 1389.9, 'Powystawowy', '90,39 zł z dostawą'],
+    ['18109097255', 'Konsola PlayStation 2 Slim', 79.9, 'Uszkodzony', '90,39 zł z dostawą'], ['18109097256', 'Etui', 9.9, 'Nowe', '90,39 zł z dostawą']]);
+  assert.equal(r.offers[1].url, 'https://allegro.pl/oferta/18109097255');
+  assert.deepEqual([r.state, r.inne.length], ['ok', 1]);
+  assert.equal((await read('https://allegro.pl/listing?string=x', `<body><main><h1>x</h1><span>(0 ofert)</span>${alg('/oferta/a-18109097256', 'Podpowiedź', '9', '')}</main></body>`)).state, 'empty');
+  assert.equal((await read('https://allegro.pl/listing?string=x', '<title>allegro.pl</title><body><iframe style="height:400px" src="https://geo.captcha-delivery.com/captcha/?x=1"></iframe>')).state, 'check');
   r = await read('https://m.olx.pl/elektronika/komputery/laptopy/', `<body><p>Nie znaleźliśmy żadnych wyników, ale poniżej znajdziesz ogłoszenia powiązane</p>${olxCard('1x', 'Sukienka', '65 zł')}</body>`);
   assert.deepEqual([r.state, r.offers.length], ['empty', 0]);
   assert.equal((await read('https://www.olx.pl/x', '<body><p>Nie znaleźliśmy żadnych wyników</p>')).state, 'empty');
