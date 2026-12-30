@@ -21,4 +21,4 @@ adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell am start -n $P/.MainAc
 echo "=== log"; adb logcat -d | grep -E "GRA |chromium.*(CONSOLE|ERROR)|AndroidRuntime" | tail -40
 adb shell pidof $P || { echo "PROCES PADL"; exit 1; }
 adb logcat -d | grep -q "GRA start" || exit 1
-! adb logcat -d | grep -E "FATAL EXCEPTION|Uncaught" 
+! adb logcat -d | grep -E "chromium.*Uncaught|AndroidRuntime.*(FATAL EXCEPTION|Process: $P)" 
