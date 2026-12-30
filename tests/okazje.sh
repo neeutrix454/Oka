@@ -6,7 +6,7 @@ adb install -r Okazje.apk
 adb shell cmd locale set-app-locales $P --locales pl-PL
 adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 6
 adb shell setprop log.tag.Okazje VERBOSE; adb logcat -G 8M
-pokaz() { adb exec-out screencap -p > ekran.png; convert ekran.png -resize 480x -quality 62 e.jpg; echo "JPG_$1:$(base64 -w0 e.jpg)"; }
+pokaz() { adb exec-out screencap -p > ekran.png; convert ekran.png -resize 400x -quality 45 e.jpg; base64 -w3000 e.jpg | sed "s/^/JPG_$1:/"; }
 napisy() { adb shell uiautomator dump /sdcard/u.xml > /dev/null; adb shell cat /sdcard/u.xml > u.xml; grep -o 'text="[^"]\+"' u.xml; }
 n=0
 for co in "$@"; do
@@ -19,13 +19,13 @@ for co in "$@"; do
   napisy > /dev/null; adb shell input tap $(python3 tests/find.py "Szukaj"); sleep 12; pokaz "${n}_krok1"
   a=; b=; c=
   for i in $(seq 40); do sleep 12; a=$(adb logcat -d -s Okazje:D | grep -c "strona"); [ "$a" = "$b" ] && [ "$b" = "$c" ] && break; c=$b; b=$a; done
-  pokaz "${n}_koniec"; napisy | head -50
-  adb shell input swipe 500 1900 500 500 400; sleep 3; pokaz "${n}_lista"; napisy | grep -E "zwykle|zł" | head -30
+  pokaz "${n}_koniec"; napisy | iconv -c -t ascii//TRANSLIT | head -40
+  adb shell input swipe 500 1900 500 500 400; sleep 3; pokaz "${n}_lista"; napisy | grep -E "zwykle|zł" | iconv -c -t ascii//TRANSLIT | head -24
   if [ $n = 1 ]; then
     adb shell input swipe 500 700 500 2100 300; sleep 2; napisy > /dev/null
     adb shell input tap $(python3 tests/find.py "Zwykła cena"); sleep 2; pokaz "${n}_cena"; adb shell input keyevent BACK; sleep 1; adb shell input keyevent BACK; sleep 1
   fi
-  echo "== dziennik"; adb logcat -d -s Okazje:V | cut -c1-3200
+  echo "== dziennik"; adb logcat -d -s Okazje:V | iconv -c -t ascii//TRANSLIT | cut -c1-1500
 done
 echo "== bledy"; adb logcat -d -s AndroidRuntime:E | tail -40
 adb shell pidof $P
