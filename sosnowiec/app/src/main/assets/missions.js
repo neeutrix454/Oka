@@ -34,7 +34,7 @@ const MISSIONS = [{
   n: 'Bawar ze Środuli', at: sp3(P.warsztat, 14, 6), pay: 450, * run() {
     yield* talk(['Zdzicho', 'Pod Górką Środulską stoi Bawar. Właściciel wisi mi za rozrząd od marca.'], ['Zdzicho', 'Pożycz go na wieczne nieoddanie. Tylko bez rys, bo to będzie teraz moje.']);
     const c = missionCar('bawar', sp3(P.gorka, 12, 37.5), Math.PI / 2, { col: hex(0x26282c) }); yield* getIn(c, 'Ukradnij czarnego Bawara'); setStars(2); yield* talk(['Zdzicho (telefon)', 'Zapomniałem dodać: właściciel jest komendantem. Zgub ich, zanim przyjedziesz!']); yield* lose(); yield* go(sp3(P.warsztat, 14, 6), 'Odstaw Bawara do Zdzicha', { car: c, slow: true });
-    if (c.hp < c.s.hp * .45) { yield* talk(['Zdzicho', 'Matko jedyna, coś ty mu zrobił? Połowa stawki!']); G.half = true; } else yield* talk(['Zdzicho', 'Igła! Masz, trzymaj to żelastwo ze schowka. Mnie i tak ręce się trzęsą.']); G.gun = true; G.ammo += 36; G.weapon = 1; UI.mode(); UI.tip('Masz pistolet. Zmieniasz broń przyciskiem obok celownika');
+    if (c.hp < c.s.hp * .45) { yield* talk(['Zdzicho', 'Matko jedyna, coś ty mu zrobił? Połowa stawki!']); G.half = true; } else yield* talk(['Zdzicho', 'Igła! Masz, trzymaj to żelastwo ze schowka. Mnie i tak ręce się trzęsą.']); give(2, 40, true); UI.tip('Broń wybierasz małym przyciskiem nad skokiem');
   },
 }, {
   n: 'Rajd o puchar osiedla', at: sp3(P.galeria, 0, 27), pay: 500, * run() {
@@ -43,10 +43,28 @@ const MISSIONS = [{
     for (const [i, j] of N) { const t = G.t; yield* go({ x: i * PITCH, z: j * PITCH }, `Punkt ${++k} z ${N.length}`, { any: true, r: 9, until: () => (G.t > t + .8 && UI.hideBig(), false) }); } const left = Math.round(G.timer); G.timer = null; yield* talk(['Młody', `Zostało ci ${left} sekund. Brat się nie dowie. Brat się nie może dowiedzieć.`]);
   },
 }, {
+  n: 'Dwa koła, jedno życie', at: sp3(P.galeria, 14, 27), pay: 900, * run() {
+    yield* talk(['Młody', 'Mam motor i sześć paczek. Brakuje mi tylko kogoś, komu nie szkoda kolan.'], ['Kuba', 'A co jest w paczkach?'], ['Młody', 'Karpie. Żywe. Dlatego się śpieszymy.']); const c = missionCar('moto', sp3(P.galeria, 10, 37.4), -Math.PI / 2, { col: hex(0x2f6b4a) }); yield* getIn(c, 'Wsiądź na zielony motor'); G.timer = 80; let k = 0;
+    for (const [i, j, x, z] of [[6, 2, 30, 9], [5, 2, 9, 30], [5, 4, 30, 9], [4, 4, 9, 40], [3, 5, 40, 9], [3, 3, 9, 30]]) { yield* go({ x: i * PITCH + x, z: j * PITCH + z }, `Paczka ${++k} z 6`, { any: true, r: 6 }); G.timer += 14; UI.msg(pick(['Plusk! Dostarczone.', 'Karp macha ogonem na do widzenia.', 'Podpis? Wanna wystarczy.']), 1.6); if (k === 3) { UI.msg('Konkurencja siedzi Ci na ogonie!', 2.5); for (const s of [1, -1]) { const e = missionCar('polon', { x: 5 * PITCH + 4 * s, z: 4 * PITCH - 62 - s * 8 }, 0, { col: hex(0x7a1f24), rival: true, drv: 'rival' }); e.brain = (q, dt) => follow(q, pl.car || pl, dt, 25); } } }
+    G.timer = null; yield* talk(['Młody', 'Wszystkie żyją? Karpie, znaczy się. No i ty.']);
+  },
+}, {
   n: 'Szychta po godzinach', at: sp3(P.kosciol, -34, 0), pay: 700, * run() {
-    yield* talk(['Zdzicho', 'Banda Prezesa trzyma na kopalni trzy skrzynie moich części. Mówią, że to złom. To jest dziedzictwo!'], ['Zdzicho', 'Weź żelastwo i przywieź mi to z powrotem.']); G.gun = true; if (G.ammo < 24) G.ammo += 30; G.weapon = 1; UI.mode(); yield* go(sp3(P.kopalnia, 10, 38), 'Jedź na teren kopalni', { r: 7 });
+    yield* talk(['Zdzicho', 'Banda Prezesa trzyma na kopalni trzy skrzynie moich części. Mówią, że to złom. To jest dziedzictwo!'], ['Zdzicho', 'Weź żelastwo i przywieź mi to z powrotem.']); give(2, 40, true); give(7, 4); yield* go(sp3(P.kopalnia, 10, 38), 'Jedź na teren kopalni', { r: 7 });
     const K = P.kopalnia, z = [[-4, 12], [12, -14], [22, 6], [-14, 2], [8, 20]].map(([x, y]) => thug(K.x + x, K.z + y)); G.marks = z; UI.goal('Pogoń bandę Prezesa'); while (z.some(p => !p.dead)) { G.marks = z.filter(p => !p.dead); UI.goal(`Pogoń bandę Prezesa: ${G.marks.length}`); yield; } G.marks = null;
     let n = 0; for (const [x, y] of [[22, 2], [-12, -4], [4, -14]]) yield* go(sp3(K, x, y), `Zabierz skrzynię ${++n} z 3`, { foot: true, r: 2 }); setStars(1); yield* go(sp3(P.warsztat, 14, 6), 'Zawieź części do Zdzicha', { r: 5 }); yield* talk(['Zdzicho', 'Gaźniki z osiemdziesiątego czwartego! Popłaczę się.'], ['Zdzicho', 'Prezes się wścieknie. I bardzo dobrze.']);
+  },
+}, {
+  n: 'Wojna o Stawiki', at: sp3(P.zamek, 0, 27), pay: 1800, * run() {
+    yield* talk(['Pani Krysia', 'Ludzie Prezesa zajęli Stawiki. Leżaki po trzydzieści złotych, własne kanapki zabronione!'], ['Kuba', 'Własne kanapki? No to przegięli.'], ['Pani Krysia', 'Masz automat i granaty. Nie pytaj, skąd emerytka takie rzeczy ma.']); give(3, 120, true); give(7, 5); G.armor = 100; yield* go({ x: 84, z: 494 }, 'Jedź na Stawiki', { r: 9 });
+    for (let w = 1; w <= 3; w++) { UI.big(`Fala ${w}`, '', '#ffc61a'); G.bigT = G.t + 1.6; const z = []; for (let i = 0; i < 3 + w; i++) { let q; for (let t = 0; t < 20; t++) { const a = rnd(0, TAU), D = rnd(24, 34); q = { x: 84 + Math.sin(a) * D, z: 504 + Math.cos(a) * D }; pushOut(q, .5, .2); if (!inPond(q.x, q.z)) break; } z.push(thug(q.x, q.z, { calm: false, w: [2, 3, 4, 5][Math.min(3, Math.floor(rnd(0, 1.4 + w * .9)))] })); } while (z.some(p => !p.dead)) { G.marks = z.filter(p => !p.dead); UI.goal(`Odbij Stawiki, fala ${w} z 3: ${G.marks.length}`); yield; } G.marks = null; }
+    UI.goal(''); yield* talk(['Pani Krysia', 'Leżaki znowu za darmo! Kładź się, opalaj, tylko najpierw odłóż ten granat.']);
+  },
+}, {
+  n: 'Skok na bank', at: sp3(P.warsztat, 14, 6), pay: 4000, * run() {
+    yield* talk(['Zdzicho', 'Bank na Patelni trzyma pieniądze Prezesa. A Prezes trzyma pół miasta.'], ['Kuba', 'Czyli zabieramy pół miasta Prezesowi?'], ['Zdzicho', 'Zabieramy worek. Ja sprzątam ślady, ty robisz hałas. Weź strzelbę.']); give(4, 24, true); G.armor = 100; const c = missionCar('bawar', sp3(P.warsztat, 20, 12), Math.PI / 2, { col: hex(0x33373c) }); yield* go({ x: BANK_AT.x, z: BANK_AT.z }, 'Jedź pod bank na Patelni', { foot: true, r: 2.6 });
+    const s = { hp: 0, s: { hp: 26 } }; UI.boss('Sejf otwarty w', s); UI.say('To jest napad! Kapcie zostają na nogach!'); scare(BANK_AT.x, BANK_AT.z, 40); let w = 0; while (s.hp < 26) { const D = hyp(pl.x - BANK_AT.x, pl.z - BANK_AT.z); if (D < 12) s.hp += G.sdt; else if (D > 45) throw 'Zostawiłeś sejf'; UI.goal(D < 12 ? 'Pilnuj wejścia, aż puści sejf' : 'Wróć pod bank'); if (s.hp > 5 && w < 1) { w = 1; setStars(2); } if (s.hp > 17 && w < 2) { w = 2; setStars(3); } yield; }
+    UI.boss(null); SND.tape(); UI.msg('Worek jest Twój. W nogi!', 2.5); setStars(3); yield* lose(); yield* go(sp3(P.warsztat, 14, 6), 'Zawieź worek do Zdzicha', { r: 5 }); yield* talk(['Zdzicho', 'Dwadzieścia, czterdzieści... i bon na zapiekankę. Dzielimy po równo, bon jest mój.']);
   },
 }, {
   n: 'Granica na Przemszy', at: sp3(P.modrzejowska, 0, 0), pay: 900, * run() {
@@ -61,8 +79,15 @@ const MISSIONS = [{
     yield* talk(['Pani Krysia', 'Babcie zachwycone. Jedna pyta, czy masz żonę.']);
   },
 }, {
+  n: 'Kurier z nieba', at: sp3(P.kopalnia, 10, 38), pay: 2500, * run() {
+    yield* talk(['Młody', 'Na kopalni stoi śmigłowiec. Szpital czeka na przesyłkę, a drogą nie zdążysz.'], ['Kuba', 'Ja umiem prowadzić Maluszka.'], ['Młody', 'Śmigłowiec jest prostszy. Nie ma ssania.']); for (const q of PARKING) if (q.t === 'heli' && q.car && !q.pd && q.car !== pl.car) dropCar(q.car); const c = missionCar('heli', sp3(P.kopalnia, 20, -6), 0, { col: hex(0xd9a02b) }); yield* getIn(c, 'Wsiądź do śmigłowca'); UI.tip('Gaz unosi, hamulec opuszcza, gałka leci i skręca');
+    const N = [[546, 470, 42], [504, 336, 46], [420, 190, 52], [252, 126, 44], [130, 250, 40], [42, 400, 44], [210, 520, 46]]; let k = 0; for (const [x, z, y] of N) { const t = { x, z, y, r: 8 }; aim(t, `Przeleć przez pierścień ${++k} z ${N.length}`); while (hyp(c.x - x, c.y - y, c.z - z) > 11) { if (c.wreck || c.burn) throw 'Śmigłowiec rozbity'; if (pl.car !== c) throw 'Zostawiłeś śmigłowiec'; yield; } SND.coin(); }
+    const L = { x: P.szpital.x, z: P.szpital.z - 16.5, y: 17, r: 5 }; aim(L, 'Wyląduj na dachu szpitala'); while (!(hyp(c.x - L.x, c.z - L.z) < 9 && !c.air && c.y > 12)) { if (c.wreck || c.burn) throw 'Śmigłowiec rozbity'; if (pl.car !== c) throw 'Zostawiłeś śmigłowiec'; yield; } aim(null, '');
+    yield* talk(['Lekarz', 'Pan jest z powietrznego ratownictwa?'], ['Kuba', 'Z Sosnowca.'], ['Lekarz', 'To jeszcze szybciej. Dziękujemy, śmigłowiec może pan zatrzymać.']);
+  },
+}, {
   n: 'Król Zagłębia', at: sp3(P.warsztat, 14, 6), pay: 5000, * run() {
-    yield* talk(['Zdzicho', 'Prezes pakuje walizki. Ma całą kasę z miasta w bagażniku.'], ['Zdzicho', 'Zatrzymaj go, zanim zwieje na eskę. Taranuj, strzelaj, wszystko jedno, byle stanął.']); let me = pl.car; if (!me) me = missionCar('bawar', sp3(P.warsztat, 20, 6), Math.PI, { col: hex(0xb3262c) }); G.gun = true; G.ammo = Math.max(G.ammo, 60); UI.mode(); if (!pl.car) yield* getIn(me, 'Wsiądź do auta');
+    yield* talk(['Zdzicho', 'Prezes pakuje walizki. Ma całą kasę z miasta w bagażniku.'], ['Zdzicho', 'Zatrzymaj go, zanim zwieje na eskę. Taranuj, strzelaj, wszystko jedno, byle stanął.']); let me = pl.car; if (!me) me = missionCar('bawar', sp3(P.warsztat, 20, 6), Math.PI, { col: hex(0xb3262c) }); give(5, 120, true); give(3, 90); G.armor = 100; if (!pl.car) yield* getIn(me, 'Wsiądź do auta');
     const c = missionCar('bawar', { x: 4 * PITCH, z: 4 * PITCH + 30 }, 0, { col: hex(0xf2f2f2), rival: true, drv: 'rival' }); c.hp = 380; c.s = { ...CAR.bawar, hp: 380, max: 34 }; const N = [[4, 5], [6, 5], [6, 7], [3, 7], [3, 5], [1, 5], [1, 2], [4, 2], [4, 0], [7, 0], [7, 3], [5, 3], [5, 6], [2, 6], [2, 3], [4, 3]]; let k = 0;
     c.brain = (c, dt) => { const n = N[k % N.length], t = { x: n[0] * PITCH, z: n[1] * PITCH }; if (hyp(c.x - t.x, c.z - t.z) < 14) k++; const D = dist(c, pl); driveTo(c, t.x, t.z, dt, D > 120 ? 14 : D > 60 ? 24 : 31); }; aim({ car: c, col: [1, .25, .2] }, 'Zatrzymaj białego Bawara Prezesa'); UI.boss('Bawar Prezesa', c); let far = 0;
     while (!c.wreck && !c.burn) { far = dist(c, pl) > 300 ? far + .016 : 0; if (far > 14) throw 'Prezes uciekł na S86'; yield; } UI.boss(null); c.brain = null; c.drv = null; if (!c.wreck) { c.burn = 0; c.hp = 25; } const b = thug(c.x + 3, c.z + 3, { calm: false, hp: 140, look: { sh: hex(0xf0f0f0), pa: hex(0xf0f0f0), sk: [.9, .6, .5], ha: [.7, .6, .3], big: 1.15 } }); aim({ ped: b, col: [1, .25, .2] }, 'Dopadnij Prezesa'); while (!b.dead) yield; aim(null, ''); setStars(3); yield* lose();

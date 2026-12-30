@@ -166,10 +166,10 @@ function kwartal(b, X, Z, r, gapN) {
   if (gapN) run(36, (k, w) => kamienica(b, X + 66, Z + 24 + k + w / 2, D, w, 3 + Math.floor(r() * 2), r, 'z'));
   else kamienica(b, X + 66, Z + 30, D, 12, 4, r, 'z');
 }
-function kiosk(b, x, z, dir, txt = 'ZAPIEKANKI') {
-  b.box(x, .12, z, 4.2, 2.7, 2.6, COL.zolty); b.box(x, 2.82, z, 5, .25, 3.6, COL.czerwony); const s = dir === 's' ? 1 : -1;
-  b.box(x, 1.25, z + s * 1.32, 3.2, 1.1, .06, hex(0x2b3238), MAT.SZKLO); b.box(x, 1.12, z + s * 1.55, 3.4, .1, .5, COL.biel); putSign(b, sign(txt, '#c8302c', '#fff4d8'), x, 3.1, z + s * 1.75, 4.6, .8, dir); putSign(b, sign(txt, '#c8302c', '#fff4d8'), x, 3.1, z + s * 1.73, 4.6, .8, dir === 's' ? 'n' : 's');
-  solid(x, z, 4.2, 2.6, 3); KIOSKI.push({ x, z: z + s * 2.6 });
+function kiosk(b, x, z, dir, txt = 'ZAPIEKANKI', kind, wall = COL.zolty, roof = COL.czerwony, sg = '#c8302c') {
+  b.box(x, .12, z, 4.2, 2.7, 2.6, wall); b.box(x, 2.82, z, 5, .25, 3.6, roof); const s = dir === 's' ? 1 : -1;
+  b.box(x, 1.25, z + s * 1.32, 3.2, 1.1, .06, hex(0x2b3238), MAT.SZKLO); b.box(x, 1.12, z + s * 1.55, 3.4, .1, .5, COL.biel); putSign(b, sign(txt, sg, '#fff4d8'), x, 3.1, z + s * 1.75, 4.6, .8, dir); putSign(b, sign(txt, sg, '#fff4d8'), x, 3.1, z + s * 1.73, 4.6, .8, dir === 's' ? 'n' : 's');
+  solid(x, z, 4.2, 2.6, 3); KIOSKI.push({ x, z: z + s * 2.6, kind });
 }
 function ground(b, X, Z, col, m) { b.flat(X + ROAD, Z + ROAD, X + PITCH - ROAD, Z + PITCH - ROAD, .12, COL.chodnik, MAT.KOSTKA); if (col) b.flat(X + WALK, Z + WALK, X + PITCH - WALK, Z + PITCH - WALK, .13, col, m); }
 
@@ -289,7 +289,7 @@ function buildWorld() {
   for (let j = 0; j < NB; j++) for (let i = 0; i < NB; i++) for (let k = 0; k < 2; k++) if (r() < .62) {
     const s = 20 + Math.floor(r() * 7) * 6.5; if (r() < .5) PARKING.push({ x: i * PITCH + s, z: j * PITCH + 5.9, a: -Math.PI / 2 }); else PARKING.push({ x: i * PITCH + 5.9, z: j * PITCH + s, a: Math.PI });
   }
-  hideTapes(); E3.atlas(SIGN.canvas);
+  extras(r); hideTapes(); E3.atlas(SIGN.canvas);
 }
 function lamp(b, x, z, a) { const s = Math.sin(a), c = Math.cos(a), dx = -s, dz = -c; b.cyl(x, .1, z, .11, .07, 6.4, 5, COL.stal, 0, false); b.box(x + dx * .9, 6.4, z + dz * .9, Math.abs(dx) * 1.9 + .12, .1, Math.abs(dz) * 1.9 + .12, COL.stal); b.box(x + dx * 1.8, 6.24, z + dz * 1.8, .35 + Math.abs(dx) * .5, .16, .35 + Math.abs(dz) * .5, [1, .86, .6], MAT.LAMPA, COL.stal, 0, true); LAMPS.push({ x, z }); }
 
@@ -326,6 +326,14 @@ function bridges(r) {
   const n = new Builder(); for (let k = 0; k < 60; k++) { const x = -86 - r() * 78, z = -24 + r() * 720; if (!onBridge(z - 8) && !onBridge(z + 8) && !onBridge(z) && (z < 235 || z > 515)) tree(n, x, z, r, 1.3); } E3.chunk(n);
   for (let k = 0; k < 11; k++) solid(-170, k * 70, 2, 70, 4);
 }
+/** Wersja 1.1: sklepy z bronia, bank, ciuchy i ladowiska. */
+function extras(r) {
+  const P = PLACE, b = new Builder(), shop = (x, z) => kiosk(b, x, z, 's', 'MILITARIA', 'bron', hex(0x3c4632), hex(0x23281e), '#2f3a22'); shop(P.dworzec.x - 18, P.dworzec.z + 27.5); shop(P.galeria.x + 24, P.galeria.z + 30); shop(P.stadion.x - 10, P.stadion.z + 30.5); kiosk(b, P.modrzejowska.x + 30, P.modrzejowska.z + 1, 's', 'CIUCHY Z BAZARU', 'ciuchy', hex(0x7fa6b8), hex(0x2b4a66), '#5b2a6b');
+  const x = P.patelnia.x - 22, z = P.patelnia.z - 18, c = hex(0xd9cfb8); b.box(x, .12, z, 15, 7.5, 9, c, MAT.KAMIENICA, COL.papa); b.box(x, 6.6, z + 5.2, 16, 1.2, 2.4, c.map(v => v * .9)); for (let k = -2; k <= 2; k++) b.cyl(x + k * 3.4, .12, z + 5.7, .4, .34, 6.5, 8, COL.biel); b.box(x, .12, z + 4.6, 2.6, 3.4, .2, hex(0x2b3238), MAT.SZKLO); putSign(b, sign('BANK ZAGŁĘBIOWSKI', '#0f3d2e', '#f5e3a1', '900', true), x, 7.2, z + 6.45, 13, 1, 's'); solid(x, z, 15, 9, 8); BANK_AT.x = x; BANK_AT.z = z + 8.5;
+  for (const [px, pz, a] of [[P.kopalnia.x + 20, P.kopalnia.z - 6, 0], [P.komisariat.x - 27, P.komisariat.z + 1, 0]]) { b.disc(px, .16, pz, 5.6, 5.6, 24, COL.zolty, MAT.KOSTKA); b.disc(px, .18, pz, 5, 5, 24, COL.asfalt, MAT.ASFALT); for (const s of [-1, 1]) b.box(px + s * 1.3, .185, pz, .5, .02, 4, COL.biel); b.box(px, .185, pz, 2.6, .02, .5, COL.biel); PARKING.push({ x: px, z: pz, a, t: 'heli', pd: px < P.kopalnia.x }); }
+  PARKING.push({ x: P.dworzec.x - 24, z: P.dworzec.z + 8, a: .6, t: 'moto' }, { x: P.galeria.x - 27, z: P.galeria.z + 26, a: 1.57, t: 'moto' }, { x: P.gorka.x + 26, z: P.gorka.z + 34, a: 1.57, t: 'moto' }); E3.chunk(b);
+}
+const BANK_AT = { x: 0, z: 0 };
 /** 20 kaset z disco polo poukrywanych po miescie. */
 function hideTapes() {
   const P = PLACE, c = (p, dx, dz, up = 0) => ({ x: p.x + dx, z: p.z + dz, up });

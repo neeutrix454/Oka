@@ -12,7 +12,10 @@ czekaj "GRA gotowa" 60 || echo "NIE WSTALA"
 sleep 8; zrzut 1
 read -r W H < <(adb shell wm size | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p'); if [ "$W" -lt "$H" ]; then T=$W; W=$H; H=$T; fi; echo "ekran $W x $H"
 adb shell input tap $((W * 7 / 100)) $((H * 88 / 100)); czekaj "GRA start" 20 || echo "NIE RUSZYLA"; sleep 6; zrzut 2
-adb shell input swipe $((W / 4)) $((H * 65 / 100)) $((W / 10)) $((H * 58 / 100)) 3000; sleep 2; zrzut 3; sleep 22; zrzut 6
+# prosto przed siebie po kij, potem panel broni i cios
+adb shell input swipe $((W / 5)) $((H * 65 / 100)) $((W / 5)) $((H * 45 / 100)) 2500; sleep 2; zrzut 3
+adb shell input tap $((W - 330)) $((H - 315)); sleep 2; zrzut 6
+adb shell input tap $((W - 330)) $((H - 315)); sleep 1; adb shell input tap $((W - 150)) $((H - 170)); sleep 1; zrzut 7
 adb shell input keyevent KEYCODE_BACK; sleep 3; zrzut 4
 adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell am start -n $P/.MainActivity; sleep 5; zrzut 5
 echo "=== log"; adb logcat -d | grep -E "GRA |chromium.*(CONSOLE|ERROR)|AndroidRuntime" | tail -40
