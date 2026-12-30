@@ -68,6 +68,8 @@ final class SiteLoader {
     private int dry;
     /** Serwis prosi o potwierdzenie, ze jestes czlowiekiem; inaczej strona sie po prostu nie wczytala. */
     boolean asks;
+    /** Serwis odmowil dostepu: nie ma czego potwierdzac, mozna tylko otworzyc wyniki w przegladarce. */
+    boolean blocked;
     /** Juz raz prosil, wiec dalej czytamy dwa razy wolniej. */
     private boolean asked;
     /** Ile razy z rzedu strona sie nie wczytala. */
@@ -131,6 +133,9 @@ final class SiteLoader {
         load();
     }
 
+    /** Adres tych samych wynikow dla zwyklej przegladarki. */
+    String address() { return query == null ? "" : site.url(query.part(query.variants(site).get(0), query.from), 1, false); }
+
     void retry() {
         if (query == null || end) return;
         left = Math.max(1, left);
@@ -187,6 +192,7 @@ final class SiteLoader {
         }
         lastCount = -1;
         checks = 0;
+        blocked = false;
         deadline = System.currentTimeMillis() + TIMEOUT_MS;
         final int mine = ++run;
         final String url = site.url(query.part(now.text, now.from), now.page, newest);
@@ -238,6 +244,14 @@ final class SiteLoader {
         } else if (found.equals("changed")) {
             if (++checks >= 4) {
                 set(State.CHANGED);
+                return;
+            }
+        } else if (found.equals("blocked")) {
+            if (++checks >= 3) {
+                asks = false;
+                blocked = true;
+                Log.w(TAG, site + " odmawia dostepu: " + value.substring(0, Math.min(400, value.length())));
+                set(State.CHECK);
                 return;
             }
         } else if (found.equals("check") && state != State.CHECK && ++checks >= 4) {

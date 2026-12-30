@@ -139,7 +139,7 @@ public class QueryTest {
         assertTrue(Category.under(null).contains(Category.PARTS));
         assertFalse(Category.under(null).contains(Category.RAM));
         java.util.Set<String> seen = new java.util.HashSet<>();
-        for (Category c : Category.values()) assertTrue(c.name(), seen.add(c.olx));
+        for (Category c : Category.values()) assertTrue(c.name(), seen.add(c.olx + c.olxWord));
         Query q = new Query(Category.GPU, "rtx 3060", -1, 900, "", true, true, true);
         assertTrue(Site.OLX.url(q, 1, false).startsWith("https://www.olx.pl/elektronika/komputery/podzespoly-i-czesci/karty-graficzne/q-rtx-3060/?"));
         assertTrue(Site.LOKALNIE.url(q, 1, false).startsWith("https://allegrolokalnie.pl/oferty/podzespoly-komputerowe/karty-graficzne-260019/q/rtx%203060?"));

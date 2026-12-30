@@ -250,8 +250,12 @@
   else if (/allegrolokalnie\.pl$/.test(host)) lokalnie();
   else if (/(^|\.)allegro\.pl$/.test(host)) allegro();
 
+  // Strona ochrony Allegro: albo zadanie do zrobienia, albo (t=bv) odmowa, przy ktorej nie ma czego potwierdzac.
+  var guard = document.querySelector('iframe[src*="captcha-delivery.com"]'), refused = guard && /[?&]t=bv(&|$)/.test(guard.src);
+
   var state = 'wait', body = raw(document.body);
   if (cards) state = early ? 'wait' : typed ? 'ok' : 'changed';
+  else if (refused || /zostałeś zablokowany/i.test(body.slice(0, 2000))) state = 'blocked';
   else if (document.readyState === 'complete') {
     // Tylko widoczne okno weryfikacji; ukryta ramka na zwyklej stronie nic nie znaczy.
     var frame = [].some.call(document.querySelectorAll('iframe[src*="captcha"], iframe[src*="challenge"], #challenge-form, #cf-challenge-running'),
@@ -268,5 +272,5 @@
   // Nazwa otwartego dzialu, tylko do dziennika: czy adres kategorii prowadzi tam, gdzie powinien.
   var h1 = document.querySelector('h1'), box = document.querySelector('input[name="search_text"], input[type="search"], input[id*="search"]');
   var dzial = [h1 ? text(h1) : '', box ? box.placeholder : '', document.title].join(' / ').slice(0, 160);
-  return JSON.stringify({ state: state, offers: offers, inne: skipped, dzial: dzial, tekst: cards ? '' : body.replace(/\s+/g, ' ').slice(0, 400) });
+  return JSON.stringify({ state: state, offers: offers, inne: skipped, dzial: dzial, tekst: cards ? '' : guard ? 'ochrona ' + (/[?&]t=(\w+)/.exec(guard.src) || [])[1] : body.replace(/\s+/g, ' ').slice(0, 400) });
 })();

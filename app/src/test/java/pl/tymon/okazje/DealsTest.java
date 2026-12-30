@@ -108,6 +108,21 @@ public class DealsTest {
         assertTrue(d.isDeal(broken));
     }
 
+    @Test public void oprogramowanie() {
+        Query q = new Query(Category.WINDOWS, "", -1, -1, "", true, true, true);
+        assertTrue(Site.OLX.url(q, 1, false).startsWith("https://www.olx.pl/elektronika/komputery/oprogramowanie/q-windows/?"));
+        assertEquals("https://allegro.pl/kategoria/systemy-operacyjne-258226?order=p&offerTypeBuyNow=1", Site.ALLEGRO.url(q, 1, false));
+        assertEquals("https://allegrolokalnie.pl/oferty/oprogramowanie/systemy-operacyjne-258226?sort=price-asc&zrodlo=lokalnie", Site.LOKALNIE.url(q, 1, false));
+        assertFalse(Site.VINTED.supports(q));
+        for (String t : new String[]{"Windows 10 Pro 64-bit PL DVD OEM", "Płyta instalacyjna Windows XP Home", "Klucz Win 11 Home", "Windows 7 na laptopa Dell, naklejka COA"}) assertTrue(t, q.accepts(offer(t, 50)));
+        for (String t : new String[]{"Laptop Dell Windows 10", "HP ProBook 4530s Windows 7", "Instalacja systemu Windows", "Microsoft Office 2021 klucz", "Adobe Photoshop 2026 Windows / MacOS"}) assertFalse(t, q.accepts(offer(t, 50)));
+        assertTrue("Allegro ma osobny dzial", q.accepts(with(Site.ALLEGRO, "Fedora 40 DVD", "Nowe", 20)));
+        assertTrue(new Query(Category.OFFICE, "", -1, -1, "", true, true, true).accepts(offer("Microsoft Office 2021 klucz", 50)));
+        assertFalse(new Query(Category.OFFICE, "", -1, -1, "", true, true, true).accepts(offer("Windows 10 Pro", 50)));
+        q = new Query(Category.WINDOWS, "windows 10", -1, -1, "", true, true, true);
+        assertTrue(new Deals(q, many("Windows 10 Pro płyta", 100, 110, 120, 130, 140, 150), 0).isDeal(offer("Płyta Windows 10 Pro", 80)));
+    }
+
     @Test public void adresAllegro() {
         Query q = new Query(Category.LAPTOPS, "thinkpad t480", 300, 900, "", true, true, true);
         assertEquals("https://allegro.pl/kategoria/laptopy-491?order=p&offerTypeBuyNow=1&string=thinkpad%20t480&stan=nowe&stan=u%C5%BCywane&price_from=300&price_to=900&p=2", Site.ALLEGRO.url(q, 2, false));

@@ -147,6 +147,7 @@ final class Deals {
     boolean againstWorking(Offer o) { return isBroken(o) && (own > 0 || broken == null); }
 
     private boolean junk(Offer o) {
+        if (query.category.isSoftware()) return false; // "plyta", "pudelko" czy "naklejka" to tu sam towar
         return isExtra(o.title, query.text, !query.hideBroken);
     }
 

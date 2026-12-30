@@ -263,8 +263,10 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
         status.setMinHeight(dp(32));
         // Komunikat o potwierdzeniu od razu otwiera strone, na ktorej trzeba je zrobic.
         status.setOnClickListener(v -> {
-            for (Site s : Site.values()) if (enabled(s) && loaders.get(s).state == SiteLoader.State.CHECK && loaders.get(s).asks) {
-                openCheck(loaders.get(s));
+            for (Site s : Site.values()) {
+                SiteLoader l = loaders.get(s);
+                if (!enabled(s) || l.state != SiteLoader.State.CHECK || !l.asks && !l.blocked) continue;
+                if (l.blocked) open(l.address()); else openCheck(l);
                 return;
             }
         });
@@ -586,7 +588,9 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
 
     private void tapSite(Site s) {
         SiteLoader l = loaders.get(s);
-        if (enabled(s) && l.state == SiteLoader.State.CHECK && !l.asks && l.failed < 2) {
+        if (enabled(s) && l.state == SiteLoader.State.CHECK && l.blocked) {
+            open(l.address());
+        } else if (enabled(s) && l.state == SiteLoader.State.CHECK && !l.asks && l.failed < 2) {
             l.retry();
         } else if (enabled(s) && l.state == SiteLoader.State.CHECK) {
             openCheck(l);
@@ -620,7 +624,10 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
                 case LOADING: loading = true; name += " …"; break;
                 case DONE: name += " " + (dealMode() ? shown(l.site) : l.matched); canMore |= !l.end; break;
                 case CHECK:
-                    if (l.asks) {
+                    if (l.blocked) {
+                        name += " – w przeglądarce";
+                        problem = l.site.label + " nie wpuszcza teraz aplikacji. Dotknij tutaj, żeby zobaczyć te wyniki w przeglądarce.";
+                    } else if (l.asks) {
                         name += " – potwierdź";
                         problem = l.site.label + " prosi o potwierdzenie, że jesteś człowiekiem. Dotknij tutaj i zrób to na stronie, a szukanie ruszy dalej.";
                     } else if (l.failed < 2) {
@@ -691,6 +698,7 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
     }
 
     private String hint() {
+        if (category.isSoftware() && !offers.isEmpty()) return " Uwaga: klucze za kilka złotych mogą nie dawać ważnej licencji.";
         return consoles ? " Szukam samych konsol; gry są w kategorii „Gry”." : "";
     }
 

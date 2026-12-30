@@ -7,7 +7,7 @@ import java.net.URLEncoder;
 enum Site {
     OLX("OLX", 0xFF00A49F, 10, 3, 24, 60, 1_500, 4) {
         @Override String url(Query q, int page, boolean newest) {
-            String slug = q.text.replaceAll("[^\\p{L}\\p{N}.+]+", "-").replaceAll("^-+|-+$", "");
+            String slug = (q.text.isEmpty() ? q.category.olxWord : q.text).replaceAll("[^\\p{L}\\p{N}.+]+", "-").replaceAll("^-+|-+$", "");
             StringBuilder s = new StringBuilder("https://www.olx.pl/").append(q.category.olx).append('/');
             if (!slug.isEmpty()) s.append("q-").append(enc(slug)).append('/');
             s.append('?');
@@ -28,7 +28,7 @@ enum Site {
                     .append(newest ? "?order=n" : "?order=p").append("&offerTypeBuyNow=1");
             if (!a[1].isEmpty()) s.append("&string=").append(enc(a[1]));
             // Bez tego Allegro pokazaloby przy produkcie tylko najtansza, czyli czesto uszkodzona sztuke.
-            if (q.hideBroken) s.append("&stan=nowe&stan=").append(enc("używane"));
+            if (q.hideBroken && !q.category.isSoftware()) s.append("&stan=nowe&stan=").append(enc("używane"));
             if (q.from >= 0) s.append("&price_from=").append(q.from);
             if (q.to >= 0) s.append("&price_to=").append(q.to);
             if (page > 1) s.append("&p=").append(page);

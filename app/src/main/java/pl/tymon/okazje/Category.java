@@ -54,6 +54,13 @@ enum Category {
     COOLING(PARTS, "Chłodzenie", "elektronika/komputery/podzespoly-i-czesci/chlodzenie-do-komputerow",
             "/podzespoly-komputerowe/chlodzenie-i-tuning-260015", 3604),
 
+    // OLX ma na programy jeden dzial, wiec podkategorie dziela go slowem po kresce.
+    SOFTWARE(null, "Oprogramowanie", "elektronika/komputery/oprogramowanie", "/komputery/oprogramowanie-68"),
+    WINDOWS(SOFTWARE, "Windows i inne systemy", "elektronika/komputery/oprogramowanie|windows", "/oprogramowanie/systemy-operacyjne-258226"),
+    OFFICE(SOFTWARE, "Office i programy biurowe", "elektronika/komputery/oprogramowanie|office", "/oprogramowanie/biuro-i-zarzadzanie-firma-69"),
+    ANTIVIRUS(SOFTWARE, "Antywirusy i VPN", "elektronika/komputery/oprogramowanie|antywirus", "/oprogramowanie/antywirusy-i-bezpieczenstwo-258224"),
+    GRAPHICS(SOFTWARE, "Grafika, wideo i muzyka", "elektronika/komputery/oprogramowanie|adobe", "/oprogramowanie/grafika-i-multimedia-258233"),
+
     GAMES(null, "Gry i konsole", "elektronika/gry-konsole", "/elektronika/konsole-i-automaty-122233", 3002),
     GAMES_ONLY(GAMES, "Gry", "elektronika/gry-konsole/gry", "/gry/gry-na-konsole-82326", 3026),
     CONSOLES(GAMES, "Konsole", "elektronika/gry-konsole/konsole", "/elektronika/konsole-i-automaty-122233|konsola", 3025),
@@ -133,6 +140,8 @@ enum Category {
     /** Kategoria nadrzedna albo null. */
     final Category parent;
     final String label, olx, lokalnie;
+    /** Slowo dla OLX, gdy podkategoria nie ma tam osobnego dzialu, a uzytkownik niczego nie wpisal. */
+    final String olxWord;
     /** Slowo dla Allegro Lokalnie, gdy nie ma tam osobnego dzialu, a uzytkownik niczego nie wpisal. */
     final String word;
     /** Pusto = nieznany numer dzialu Vinted, wiec trzeba wpisac nazwe przedmiotu. */
@@ -141,12 +150,16 @@ enum Category {
     Category(Category parent, String label, String olx, String lokalnie, int... vinted) {
         this.parent = parent;
         this.label = label;
-        this.olx = olx;
+        int k = olx.indexOf('|');
+        this.olx = k < 0 ? olx : olx.substring(0, k);
+        this.olxWord = k < 0 ? "" : olx.substring(k + 1);
         int i = lokalnie.indexOf('|');
         this.lokalnie = i < 0 ? lokalnie : lokalnie.substring(0, i);
         this.word = i < 0 ? "" : lokalnie.substring(i + 1);
         this.vinted = vinted;
     }
+
+    boolean isSoftware() { return this == SOFTWARE || parent == SOFTWARE; }
 
     /** Dzialy Vinted dla wpisanej nazwy: wlasne, a bez nich dzialy kategorii nadrzednej. */
     int[] vintedForName() {

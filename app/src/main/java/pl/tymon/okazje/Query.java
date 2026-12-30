@@ -11,6 +11,11 @@ final class Query {
     private static final String[] BROKEN = {"uszkodz", "na czesci", "niesprawn", "zepsut", "nie dziala",
             "niedzialaj", "do naprawy", "dawca", "for parts", "broken", "damaged", "defekt", "defect"};
 
+    /** Komputer z Windowsem to nie program, a "Windows na laptopa" juz tak. */
+    private static final Pattern HARDWARE = Pattern.compile("(?<!na )(?<!do )(?<!dla )\\b(laptop\\w*|notebook\\w*|netbook\\w*|ultrabook\\w*|komputer|komputery|tablet\\w*|poleasing\\w*|telefon\\w*|smartfon\\w*"
+            + "|lumia|thinkpad|probook|elitebook|latitude|macbook|ideapad|vivobook|terminal\\w*|mysz\\w*|klawiatur\\w*|kinect|kierownic\\w*|kontroler\\w*|ryzen|i[3579]-\\d+|\\d+\\s?gb ram)\\b"),
+            SERVICE = Pattern.compile("\\b(instalacja|instaluje|instalowanie|naprawa|naprawy|serwis|uslug[ai]|formatowanie|skup)\\b");
+
     final Category category;
     final String text, skipText;
     /** Zlotowki; -1 = bez ograniczenia. */
@@ -46,12 +51,27 @@ final class Query {
         if (to >= 0 && o.price > to * 100L) return false;
         String s = norm(o.match);
         if (consolesOnly && (!Consoles.isConsole(o.title) || allWords && !Consoles.sameModel(o.title, text))) return false;
+        if (category.isSoftware() && !isProgram(o, s)) return false;
         if (allWords) for (String w : words) if (!has(s, w)) return false;
         for (String w : skip) if (s.contains(stem(w))) return false;
         if (hideBroken) {
             if (isBroken(o)) return false;
         }
         return true;
+    }
+
+    /** W dziale z programami bywaja tez komputery i uslugi, a OLX i Vinted nie dziela go dalej. */
+    private boolean isProgram(Offer o, String s) {
+        String t = norm(o.title);
+        if (HARDWARE.matcher(t).find() || SERVICE.matcher(t).find()) return false;
+        if (o.site != Site.OLX && o.site != Site.VINTED) return true;
+        switch (category) {
+            case WINDOWS: return s.matches("(?s).*(windows|\\bwin\\s?(xp|vista|7|8|10|11|9[58])|linux|ubuntu|macos|ms[- ]?dos|system operacyjny).*") && !s.matches("(?s).*\\b(corel|adobe|autocad|photoshop)\\w*.*");
+            case OFFICE: return s.matches("(?s).*\\b(office|word|excel|outlook|powerpoint|365|works|libreoffice|faktur|ksiegow|subiekt|insert)\\w*.*");
+            case ANTIVIRUS: return s.matches("(?s).*(antywirus|antivirus|anti-virus|norton|eset|nod32|kaspersky|bitdefender|avast|avg|mcafee|panda|g data|f-secure|malwarebytes|vpn|internet security).*");
+            case GRAPHICS: return s.matches("(?s).*(adobe|photoshop|lightroom|illustrator|indesign|premiere|acrobat|corel|autocad|archicad|affinity|vegas|movavi|filmora|cubase|ableton|fl studio|native instruments|blender|sketchup|graf).*");
+            default: return true;
+        }
     }
 
     static boolean isBroken(Offer o) {
