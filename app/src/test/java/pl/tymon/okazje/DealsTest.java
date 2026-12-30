@@ -23,9 +23,9 @@ public class DealsTest {
 
     @Test public void dodatkiICzesci() {
         for (String s : new String[]{"Etui iPhone 13", "Szkło hartowane do iPhone 13", "iPhone 13 etui skórzane", "Ładowarka do Apple iPhone 13", "iPhone 13 puste pudełko",
-                "Naprawa iPhone 13", "Skup iPhone 13", "Nowa bateria iPhone 13", "Pasuje do iPhone 13 pro", "iPhone 13 Pro Max case"}) assertTrue(s, Deals.isExtra(s, "iphone 13"));
+                "Naprawa iPhone 13", "Skup iPhone 13", "Nowa bateria iPhone 13", "Pasuje do iPhone 13 pro", "iPhone 13 PRO MAX naprawa wibracji KIELCE", "iPhone 13 - Wymiana Szybki Profesjonalnie", "iPhone 13 de piese", "Carcasa iPhone 13", "iPhone 13 Mini tokok", "Korpus iPhone 13 Pro Max", "iPhone 13 lekko pęknięty", "iPhone 13 port ładowania", "iPhone 13 Pro Max case"}) assertTrue(s, Deals.isExtra(s, "iphone 13"));
         for (String s : new String[]{"iPhone 13 128GB", "Apple iPhone 13 + etui gratis", "iPhone 13 z pudełkiem i ładowarką", "Smartfon Apple iPhone 13 bateria 87%", "Sprzedam iPhone 13 stan idealny",
-                "iPhone 13 Pro Max 256GB pudełko", "iPhone 13 bardzo ładny, etui"}) assertFalse(s, Deals.isExtra(s, "iphone 13") && !s.contains("bateria"));
+                "iPhone 13 Pro Max 256GB pudełko", "iPhone 13 bardzo ładny, etui", "iPhone 13 po wymianie baterii", "iPhone 13 bez pęknięć"}) assertFalse(s, Deals.isExtra(s, "iphone 13") && !s.contains("bateria"));
         assertTrue(Deals.isExtra("Bateria do ThinkPad T480 oryginalna", "thinkpad t480"));
         assertTrue(Deals.isExtra("Klawiatura Lenovo Thinkpad T480", "thinkpad t480"));
         assertFalse(Deals.isExtra("Laptop Lenovo ThinkPad T480 i5 16GB", "thinkpad t480"));
@@ -54,7 +54,7 @@ public class DealsTest {
         assertFalse(d.isDeal(ok));
         assertFalse(d.isDeal(junk));
         assertTrue(d.suspicious(junk));
-        assertEquals(276, d.from());
+        assertEquals(395, d.from()); // ceny sa zblizone, wiec prog jest wyzszy
         assertEquals(671, d.to());
     }
 
@@ -71,6 +71,9 @@ public class DealsTest {
         assertEquals("za malo mini, wiec bez oceny", 0, d.reference(offer("iPhone 13 mini 128GB", 700)));
         assertFalse(d.isDeal(offer("iPhone 13 mini 128GB", 700)));
         assertEquals("", d.variant("iPhone 13 super stan"));
+        assertEquals("mini", d.variant("Iphone 13mini"));
+        assertEquals("max pro", d.variant("iPhone 13ProMax"));
+        assertEquals("max pro", d.variant("iPhone 13 Pro Max"));
         assertEquals("ti", new Deals(q("rtx 3060"), s, 0).variant("Gigabyte RTX 3060Ti"));
         assertEquals("ti", new Deals(q("rtx 3060"), s, 0).variant("RTX 3060 Ti 8GB"));
         assertEquals("", new Deals(q("rtx 3060 ti"), s, 0).variant("RTX 3060 Ti 8GB"));

@@ -929,10 +929,10 @@ public class MainActivity extends Activity implements SiteLoader.Listener {
             int percent = dealMode() && deals != null ? deals.percent(o) : 0;
             r.deal.setVisibility(percent >= Deals.GOOD ? View.VISIBLE : View.GONE);
             if (percent >= Deals.GOOD) {
-                boolean odd = percent >= 50;
+                boolean odd = percent >= 45;
                 r.deal.setTextColor(getColor(odd ? R.color.warn : R.color.accent));
                 r.deal.setText((percent >= Deals.GREAT ? "Duża okazja: " : "") + "−" + percent + "%, zwykle ok. " + Offer.money(deals.reference(o) / 100 * 100)
-                        + (odd ? ". Podejrzanie tanio, sprawdź opis" : ""));
+                        + (odd ? ". Bardzo tanio, sprawdź opis" : ""));
             }
             r.title.setText(o.title);
             StringBuilder m = new StringBuilder(o.site.label);

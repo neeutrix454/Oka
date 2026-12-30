@@ -30,16 +30,21 @@ final class Deals {
             "zawias", "obudow", "plyta", "dock", "stacja", "zasilacz", "uchwyt", "adapter", "przejsciowk", "pasek", "bransolet", "naklejk",
             "skin", "tasm", "tack", "rysik", "instrukcj", "ramk", "palmrest", "touchpad", "wentylator", "chlodzeni", "radiator", "gniazd",
             "przycisk", "stojak", "podstawk", "pad", "kontroler", "glosnik", "kamer", "aparat", "torb", "plecak", "nakladk", "oslon",
-            "filtr", "worki", "szczotk", "czesci", "czesc", "backplate", "riser", "sluchawk"};
-    private static final String[] SERVICES = {"skup", "kupie", "napraw", "serwis", "wymian", "wynaj", "wypozycz", "uslug", "zamieni", "odblokow"};
+            "filtr", "worki", "szczotk", "czesci", "czesc", "backplate", "riser", "sluchawk", "korpus", "plecy", "lcd", "mikrofon", "sensor",
+            // Vinted pokazuje tez ogloszenia z innych krajow.
+            "display", "digitizer", "housing", "motherboard", "mount", "lens", "battery", "charger", "bundle", "maskic", "huse", "husa", "carcas",
+            "cutie", "cutii", "kryt", "obal", "skarm", "skal", "hoes", "coque", "hulle", "schutz", "funda", "custodia", "tokok", "acumulator",
+            "akkumul", "akku", "baterij", "baterk", "programator", "port", "zakladni", "deska", "incarcator", "nabijeck", "toltő", "tolto", "ekranas"};
+    private static final String[] SERVICES = {"skup", "kupie", "napraw", "serwis", "wymian", "wynaj", "wypozycz", "uslug", "zamieni", "odblokow", "zamian", "vymen"},
+            AFTER = {"wymian", "napraw", "serwis"};
     private static final Pattern ONLY = Pattern.compile("(puste|samo|sam|sama|tylko)\\s+(pudelk|opakowan|karton|obudow|etui|plyt)|pudelko po|box only|empty box|atrapa|makieta|replika|podrobka"
-                    + "|bez\\s+(pamieci |kosci )?(ram|dysku|matrycy|ekranu|procesora|plyty|karty)|\\b0\\s?gb|barebone|icloud|simlock|zablokowan|blokad|(?<!bez )\\bwad[ay]\\b"),
-            FOR = Pattern.compile("do|dla|for|pod|fur|pour|per|na"),
+                    + "|bez\\s+(pamieci |kosci )?(ram|dysku|matrycy|ekranu|procesora|plyty|karty)|\\b0\\s?gb|barebone|icloud|simlock|zablokowan|blokad|(?<!bez )(?<!nie )(pekni|zbit|rozbit|stluczon)|\\bpiese\\b|dezmembr|\\b(pieces|ricambi)\\b|(?<!bez )\\bwad[ay]\\b"),
+            FOR = Pattern.compile("do|dla|for|pod|fur|pour|per|na|za|til|pentru|pre|pro|voor"),
             JOIN = Pattern.compile("\\+|z|ze|i|oraz|plus|w|and|with|gratis|komplet|zestaw|dodatkowo|&"),
             VARIANT = Pattern.compile("pro|max|mini|ultra|lite|oled|air|fe"),
             AFTER_NUMBER = Pattern.compile("plus|xl|se|super|ti|s|e|xt|xtx|gre|x|k|kf|f"),
             AFTER_LONG = Pattern.compile("super|ti|s|e|xt|xtx|gre|x|k|kf|f"),
-            GLUED = Pattern.compile("([a-z]*\\d+)(ti|super|s|e|xt|x|k|kf|f|xl)"),
+            GLUED = Pattern.compile("([a-z]*\\d+)(ti|super|s|e|xt|x|k|kf|f|xl|mini|promax|pro|plus|ultra)"),
             SIZE = Pattern.compile("(?<![\\p{L}\\d])(\\d{1,4})\\s*(gb|tb)(?!\\p{L})");
 
     /** Zwykla cena i zakres, w ktorym miesci sie srodkowa polowa ofert (grosze). */
@@ -103,7 +108,12 @@ final class Deals {
     }
 
     /** Za tanio, zeby to byla ta rzecz. */
-    boolean suspicious(Offer o) { return percent(o) > 100 - FLOOR; }
+    boolean suspicious(Offer o) { return percent(o) > 100 - floor(); }
+
+    /** Im bardziej zblizone sa zwykle ceny, tym mniej wiarygodna jest oferta bardzo od nich odlegla. */
+    private int floor() {
+        return own > 0 || usual <= 0 ? FLOOR : (int) Math.max(FLOOR, Math.min(50, 55 * low / usual));
+    }
 
     boolean isDeal(Offer o) {
         return percent(o) >= GOOD && !suspicious(o) && !isExtra(o.title, query.text);
@@ -113,7 +123,7 @@ final class Deals {
     int from() {
         long m = usual;
         if (own <= 0) for (long g : groups.values()) m = Math.min(m, g);
-        return (int) (m * FLOOR / 10_000);
+        return (int) (m * floor() / 10_000);
     }
 
     int to() {
@@ -141,7 +151,7 @@ final class Deals {
         // Dodatek zaraz po nazwie, bez "+", "z" ani "i": "iPhone 13 Pro etui skorzane".
         for (int i = last + 1; i < t.size() && i <= last + 3; i++) {
             if (JOIN.matcher(t.get(i)).matches()) return false;
-            if (starts(t.get(i), EXTRAS)) return true;
+            if (starts(t.get(i), EXTRAS) || starts(t.get(i), AFTER)) return true;
             if (!VARIANT.matcher(t.get(i)).matches() && !AFTER_NUMBER.matcher(t.get(i)).matches()) return false;
         }
         return false;
@@ -157,7 +167,9 @@ final class Deals {
             if ((VARIANT.matcher(w).matches() || number && AFTER_NUMBER.matcher(w).matches()
                     && (!AFTER_LONG.matcher(w).matches() || t.get(i - 1).matches("[a-z]*\\d{3,}"))) && !asked.contains(w)) out.add(w);
             Matcher m = GLUED.matcher(w);
-            if (m.matches() && !asked.contains(w) && asked.contains(m.group(1))) out.add(m.group(2));
+            if (m.matches() && !asked.contains(w) && asked.contains(m.group(1))) {
+                if (m.group(2).equals("promax")) Collections.addAll(out, "max", "pro"); else out.add(m.group(2));
+            }
         }
         return String.join(" ", out);
     }
@@ -176,7 +188,7 @@ final class Deals {
     }
 
     private static boolean starts(String token, String[] all) {
-        for (String s : all) if (s.equals("pad") || s.equals("case") || s.equals("skin") ? token.equals(s) || token.equals(s + "y") : token.startsWith(s)) return true;
+        for (String s : all) if (s.equals("pad") || s.equals("port") || s.equals("case") || s.equals("skin") ? token.equals(s) || token.equals(s + "y") : token.startsWith(s)) return true;
         return false;
     }
 
